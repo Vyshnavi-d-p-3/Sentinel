@@ -1,0 +1,32 @@
+{
+  "pr_id": "urllib3_poolmanager_mutates_shared_headers",
+  "repo": "urllib3/urllib3",
+  "pr_number": 0,
+  "pr_title": "Revert: Fix remove_headers_on_redirect feature modifying passed-in headers in-place (#2272)",
+  "is_clean": false,
+  "diff": "diff --git a/src/urllib3/poolmanager.py b/src/urllib3/poolmanager.py\nindex fb2adb36..a8852309 100644\n--- a/src/urllib3/poolmanager.py\n+++ b/src/urllib3/poolmanager.py\n@@ -415,7 +415,7 @@ class PoolManager(RequestMethods):\n         kw[\"redirect\"] = False\n \n         if \"headers\" not in kw:\n-            kw[\"headers\"] = self.headers\n+            kw[\"headers\"] = self.headers.copy()  # type: ignore\n \n         if self._proxy_requires_url_absolute_form(u):\n             response = conn.urlopen(method, url, **kw)\n@@ -443,11 +443,10 @@ class PoolManager(RequestMethods):\n         if retries.remove_headers_on_redirect and not conn.is_same_host(\n             redirect_location\n         ):\n-            new_headers = kw[\"headers\"].copy()\n-            for header in kw[\"headers\"]:\n+            headers = list(kw[\"headers\"].keys())\n+            for header in headers:\n                 if header.lower() in retries.remove_headers_on_redirect:\n-                    new_headers.pop(header, None)\n-            kw[\"headers\"] = new_headers\n+                    kw[\"headers\"].pop(header, None)\n \n         try:\n             retries = retries.increment(method, url, response=response, _pool=conn)  # type: ignore\n",
+  "expected_comments": [
+    {
+      "file": "src/urllib3/poolmanager.py",
+      "line": 418,
+      "category": "bug",
+      "severity": "high",
+      "description": "The pool manager's own headers dict is handed to the request without copying, and the redirect path below then pops entries from that same dict in place. One cross-host redirect therefore strips those headers from the PoolManager permanently, so every later request from this manager is missing them."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "src/urllib3/poolmanager.py": [
+      "# src/urllib3/poolmanager.py (module header, lines 1-40)\nimport functools\nimport logging\nimport warnings\nfrom typing import (\n    TYPE_CHECKING,\n    Any,\n    Dict,\n    FrozenSet,\n    Mapping,\n    NamedTuple,\n    Optional,\n    Tuple,\n    Type,\n    Union,\n)\nfrom urllib.parse import urljoin\n\nfrom ._collections import RecentlyUsedContainer\nfrom .connection import ProxyConfig\nfrom .connectionpool import (  # type: ignore\n    HTTPConnectionPool,\n    HTTPSConnectionPool,\n    port_by_scheme,\n)\nfrom .exceptions import (\n    LocationValueError,\n    MaxRetryError,\n    ProxySchemeUnknown,\n    URLSchemeUnknown,\n)\nfrom .request import RequestMethods\nfrom .response import BaseHTTPResponse\nfrom .util.connection import SocketOptions\nfrom .util.proxy import connection_requires_http_tunnel\nfrom .util.retry import Retry\nfrom .util.timeout import Timeout\nfrom .util.url import Url, parse_url\n\nif TYPE_CHECKING:\n    import ssl",
+      "# src/urllib3/poolmanager.py (lines 355-413)\nconstructed, ``self.connection_pool_kw`` is used to initialize\n        the :class:`urllib3.connectionpool.ConnectionPool`. If ``pool_kwargs``\n        is provided, it is used instead. Note that if a new pool does not\n        need to be created for the request, the provided ``pool_kwargs`` are\n        not used.\n        \"\"\"\n        u = parse_url(url)\n        return self.connection_from_host(\n            u.host, port=u.port, scheme=u.scheme, pool_kwargs=pool_kwargs\n        )\n\n    def _merge_pool_kwargs(self, override: Optional[Dict[str, Any]]) -> Dict[str, Any]:\n        \"\"\"\n        Merge a dictionary of override values for self.connection_pool_kw.\n\n        This does not modify self.connection_pool_kw and returns a new dict.\n        Any keys in the override dictionary with a value of ``None`` are\n        removed from the merged dictionary.\n        \"\"\"\n        base_pool_kwargs = self.connection_pool_kw.copy()\n        if override:\n            for key, value in override.items():\n                if value is None:\n                    try:\n                        del base_pool_kwargs[key]\n                    except KeyError:\n                        pass\n                else:\n                    base_pool_kwargs[key] = value\n        return base_pool_kwargs\n\n    def _proxy_requires_url_absolute_form(self, parsed_url: Url) -> bool:\n        \"\"\"\n        Indicates if the proxy requires the complete destination URL in the\n        request.  Normally this is only needed when not using an HTTP CONNECT\n        tunnel.\n        \"\"\"\n        if self.proxy is None:\n            return False\n\n        return not connection_requires_http_tunnel(\n            self.proxy, self.proxy_config, parsed_url.scheme\n        )\n\n    def urlopen(  # type: ignore\n        self, method: str, url: str, redirect: bool = True, **kw: Any\n    ) -> BaseHTTPResponse:\n        \"\"\"\n        Same as :meth:`urllib3.HTTPConnectionPool.urlopen`\n        with custom cross-host redirect logic and only sends the request-uri\n        portion of the ``url``.\n\n        The given ``url`` parameter must be absolute, such that an appropriate\n        :class:`urllib3.connectionpool.ConnectionPool` can be chosen for it.\n        \"\"\"\n        u = parse_url(url)\n\n        conn = self.connection_from_host(u.host, port=u.port, scheme=u.scheme)"
+    ]
+  },
+  "provenance": {
+    "source_repo": "urllib3/urllib3",
+    "source_commit": "a04cb71b79c0b7d41f89ec89eab559abc6ca9282",
+    "source_url": "https://github.com/urllib3/urllib3/commit/a04cb71b79c0b7d41f89ec89eab559abc6ca9282",
+    "direction": "revert",
+    "upstream_subject": "Fix remove_headers_on_redirect feature modifying passed-in headers in-place (#2272)",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

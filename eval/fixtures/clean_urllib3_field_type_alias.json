@@ -1,0 +1,24 @@
+{
+  "pr_id": "clean_urllib3_field_type_alias",
+  "repo": "urllib3/urllib3",
+  "pr_number": 0,
+  "pr_title": "Use `_TYPE_FIELD_VALUE`  in `urllib3.fields.format_header_param_rfc2231` for consistency (#2697)",
+  "is_clean": true,
+  "diff": "diff --git a/src/urllib3/fields.py b/src/urllib3/fields.py\nindex d548e7f0..271de8c5 100644\n--- a/src/urllib3/fields.py\n+++ b/src/urllib3/fields.py\n@@ -34,7 +34,7 @@ def guess_content_type(\n     return default\n \n \n-def format_header_param_rfc2231(name: str, value: Union[str, bytes]) -> str:\n+def format_header_param_rfc2231(name: str, value: _TYPE_FIELD_VALUE) -> str:\n     \"\"\"\n     Helper function to format and quote a single header parameter using the\n     strategy defined in RFC 2231.\n",
+  "expected_comments": [],
+  "expected_no_comments": [],
+  "context_files": {
+    "src/urllib3/fields.py": [
+      "# src/urllib3/fields.py (module header, lines 1-40)\nimport email.utils\nimport mimetypes\nfrom typing import (\n    Callable,\n    Dict,\n    Iterable,\n    Mapping,\n    Optional,\n    Sequence,\n    Tuple,\n    Union,\n    cast,\n)\n\n_TYPE_FIELD_VALUE = Union[str, bytes]\n_TYPE_FIELD_VALUE_TUPLE = Union[\n    _TYPE_FIELD_VALUE, Tuple[str, _TYPE_FIELD_VALUE], Tuple[str, _TYPE_FIELD_VALUE, str]\n]\n\n\ndef guess_content_type(\n    filename: Optional[str], default: str = \"application/octet-stream\"\n) -> str:\n    \"\"\"\n    Guess the \"Content-Type\" of a file.\n\n    :param filename:\n        The filename to guess the \"Content-Type\" of using :mod:`mimetypes`.\n    :param default:\n        If no \"Content-Type\" can be guessed, default to `default`.\n    \"\"\"\n    if filename:\n        return mimetypes.guess_type(filename)[0] or default\n    return default\n\n\ndef format_header_param_rfc2231(name: str, value: _TYPE_FIELD_VALUE) -> str:\n    \"\"\"\n    Helper function to format and quote a single header parameter using the\n    strategy defined in RFC 2231.",
+      "# src/urllib3/fields.py (lines 1-32)\nimport email.utils\nimport mimetypes\nfrom typing import (\n    Callable,\n    Dict,\n    Iterable,\n    Mapping,\n    Optional,\n    Sequence,\n    Tuple,\n    Union,\n    cast,\n)\n\n_TYPE_FIELD_VALUE = Union[str, bytes]\n_TYPE_FIELD_VALUE_TUPLE = Union[\n    _TYPE_FIELD_VALUE, Tuple[str, _TYPE_FIELD_VALUE], Tuple[str, _TYPE_FIELD_VALUE, str]\n]\n\n\ndef guess_content_type(\n    filename: Optional[str], default: str = \"application/octet-stream\"\n) -> str:\n    \"\"\"\n    Guess the \"Content-Type\" of a file.\n\n    :param filename:\n        The filename to guess the \"Content-Type\" of using :mod:`mimetypes`.\n    :param default:\n        If no \"Content-Type\" can be guessed, default to `default`.\n    \"\"\"\n    if filename:"
+    ]
+  },
+  "provenance": {
+    "source_repo": "urllib3/urllib3",
+    "source_commit": "c566cae032e9fb224bf31e21d237c33730945811",
+    "source_url": "https://github.com/urllib3/urllib3/commit/c566cae032e9fb224bf31e21d237c33730945811",
+    "direction": "forward",
+    "upstream_subject": "Use `_TYPE_FIELD_VALUE`  in `urllib3.fields.format_header_param_rfc2231` for consistency (#2697)",
+    "label_basis": "Real upstream commit that does not change behaviour; no comment expected."
+  }
+}

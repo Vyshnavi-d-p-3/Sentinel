@@ -40,6 +40,19 @@ class CheckReport:
     total_labeled_comments: int = 0
 
 
+def _count_changed_lines(diff: str) -> tuple[int, int]:
+    """Count added and removed lines, ignoring file headers."""
+    added = removed = 0
+    for line in diff.splitlines():
+        if line.startswith("+++") or line.startswith("---"):
+            continue
+        if line.startswith("+"):
+            added += 1
+        elif line.startswith("-"):
+            removed += 1
+    return added, removed
+
+
 def _validate_comment(comment: dict, source: str, idx: int, errors: list[str]) -> bool:
     if not isinstance(comment, dict):
         errors.append(f"{source}: expected_comments[{idx}] is not an object")
@@ -97,6 +110,26 @@ def check_fixture(path: Path, report: CheckReport) -> None:
     if not isinstance(payload.get("diff"), str) or not payload["diff"].strip():
         report.errors.append(f"{source}: diff must be a non-empty string")
         return
+
+    # A diff whose body is indented, or otherwise malformed, parses to zero
+    # changed lines: the pipeline then reviews nothing and the fixture silently
+    # scores as a miss. Four fixtures in the previous generated set had exactly
+    # this defect, including the flagship SQL-injection example.
+    added, removed = _count_changed_lines(payload["diff"])
+    if added + removed == 0:
+        report.errors.append(
+            f"{source}: diff contains no added or removed lines — it is probably "
+            f"malformed (check for leading whitespace before +/- markers)"
+        )
+        return
+
+    for line in payload["diff"].splitlines():
+        stripped = line.lstrip(" \t")
+        if stripped.startswith(("+", "-")) and not line.startswith(("+", "-", " ")):
+            report.errors.append(
+                f"{source}: diff line is indented before its +/- marker: {line[:60]!r}"
+            )
+            return
 
     expected = payload.get("expected_comments") or []
     if not isinstance(expected, list):

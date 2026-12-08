@@ -1,0 +1,32 @@
+{
+  "pr_id": "urllib3_duplicate_transfer_encoding",
+  "repo": "urllib3/urllib3",
+  "pr_number": 0,
+  "pr_title": "Revert: Don't emit multiple Transfer-Encoding headers in request_chunked()",
+  "is_clean": false,
+  "diff": "diff --git a/src/urllib3/connection.py b/src/urllib3/connection.py\nindex 59e93e28..c0265044 100644\n--- a/src/urllib3/connection.py\n+++ b/src/urllib3/connection.py\n@@ -307,7 +307,7 @@ class HTTPConnection(_HTTPConnection):\n             self.putheader(\"User-Agent\", _get_default_user_agent())\n         for header, value in headers.items():\n             self.putheader(header, value)\n-        if \"transfer-encoding\" not in header_keys:\n+        if \"transfer-encoding\" not in headers:\n             self.putheader(\"Transfer-Encoding\", \"chunked\")\n         self.endheaders()\n \n",
+  "expected_comments": [
+    {
+      "file": "src/urllib3/connection.py",
+      "line": 310,
+      "category": "security",
+      "severity": "medium",
+      "description": "The membership test uses the caller's headers mapping with its original casing, so a caller who passes 'Transfer-Encoding' rather than the lowercase spelling does not match and a second Transfer-Encoding header is emitted. Duplicate Transfer-Encoding headers are a request-smuggling vector when a proxy and an origin server disagree on which one to honour. Compare against the normalised key set."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "src/urllib3/connection.py": [
+      "# src/urllib3/connection.py (module header, lines 1-40)\nimport datetime\nimport logging\nimport os\nimport re\nimport socket\nimport sys\nimport warnings\nfrom copy import copy\nfrom http.client import HTTPConnection as _HTTPConnection\nfrom http.client import HTTPException  # noqa: F401\nfrom socket import timeout as SocketTimeout\nfrom typing import (\n    IO,\n    TYPE_CHECKING,\n    Any,\n    Callable,\n    Iterable,\n    Mapping,\n    NamedTuple,\n    Optional,\n    Tuple,\n    Union,\n    cast,\n)\n\nif TYPE_CHECKING:\n    from typing_extensions import Literal\n\nfrom .util.proxy import create_proxy_ssl_context\nfrom .util.util import to_bytes, to_str\n\ntry:  # Compiled with SSL?\n    import ssl\n\n    BaseSSLError = ssl.SSLError\nexcept (ImportError, AttributeError):  # Platform-specific: No SSL.\n    ssl = None  # type: ignore\n\n    class BaseSSLError(BaseException):  # type: ignore\n        pass",
+      "# src/urllib3/connection.py (lines 247-305)\nraise ValueError(\n                f\"Method cannot contain non-token characters {method!r} (found at least {match.group()!r})\"\n            )\n\n        return super().putrequest(\n            method, url, skip_host=skip_host, skip_accept_encoding=skip_accept_encoding\n        )\n\n    def putheader(self, header: str, *values: str) -> None:\n        \"\"\"\"\"\"\n        if not any(isinstance(v, str) and v == SKIP_HEADER for v in values):\n            super().putheader(header, *values)\n        elif to_str(header.lower()) not in SKIPPABLE_HEADERS:\n            skippable_headers = \"', '\".join(\n                [str.title(header) for header in sorted(SKIPPABLE_HEADERS)]\n            )\n            raise ValueError(\n                f\"urllib3.util.SKIP_HEADER only supports '{skippable_headers}'\"\n            )\n\n    # `request` method's signature intentionally violates LSP.\n    # urllib3's API is different from `http.client.HTTPConnection` and the subclassing is only incidental.\n    def request(  # type: ignore\n        self,\n        method: str,\n        url: str,\n        body: Optional[_TYPE_BODY] = None,\n        headers: Optional[Mapping[str, str]] = None,\n    ) -> None:\n        if headers is None:\n            headers = {}\n        else:\n            # Avoid modifying the headers passed into .request()\n            headers = copy(headers)\n        if \"user-agent\" not in (to_str(k.lower()) for k in headers):\n            updated_headers = {\"User-Agent\": _get_default_user_agent()}\n            updated_headers.update(headers)\n            headers = updated_headers\n        super().request(method, url, body=body, headers=headers)\n\n    def request_chunked(\n        self,\n        method: str,\n        url: str,\n        body: Optional[_TYPE_BODY] = None,\n        headers: Optional[Mapping[str, str]] = None,\n    ) -> None:\n        \"\"\"\n        Alternative to the common request method, which sends the\n        body with chunked encoding and not as one block\n        \"\"\"\n        if headers is None:\n            headers = {}\n        header_keys = {to_str(k.lower()) for k in headers}\n        skip_accept_encoding = \"accept-encoding\" in header_keys\n        skip_host = \"host\" in header_keys\n        self.putrequest(\n            method, url, skip_accept_encoding=skip_accept_encoding, skip_host=skip_host\n        )"
+    ]
+  },
+  "provenance": {
+    "source_repo": "urllib3/urllib3",
+    "source_commit": "0175d41c017f766b2c97597ecd64c39a6da09c79",
+    "source_url": "https://github.com/urllib3/urllib3/commit/0175d41c017f766b2c97597ecd64c39a6da09c79",
+    "direction": "revert",
+    "upstream_subject": "Don't emit multiple Transfer-Encoding headers in request_chunked()",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

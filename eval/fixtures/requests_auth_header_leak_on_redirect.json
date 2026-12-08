@@ -1,0 +1,32 @@
+{
+  "pr_id": "requests_auth_header_leak_on_redirect",
+  "repo": "psf/requests",
+  "pr_number": 0,
+  "pr_title": "Revert: Strip Authorization header whenever root URL changes",
+  "is_clean": false,
+  "diff": "diff --git a/requests/sessions.py b/requests/sessions.py\nindex 702cd73e..dd525e2a 100644\n--- a/requests/sessions.py\n+++ b/requests/sessions.py\n@@ -242,9 +242,7 @@ class SessionRedirectMixin(object):\n             original_parsed = urlparse(response.request.url)\n             redirect_parsed = urlparse(url)\n \n-            if (original_parsed.hostname != redirect_parsed.hostname\n-                    or original_parsed.port != redirect_parsed.port\n-                    or original_parsed.scheme != redirect_parsed.scheme):\n+            if (original_parsed.hostname != redirect_parsed.hostname):\n                 del headers['Authorization']\n \n         # .netrc might have more auth for us on our new host.\n",
+  "expected_comments": [
+    {
+      "file": "requests/sessions.py",
+      "line": 245,
+      "category": "security",
+      "severity": "critical",
+      "description": "The Authorization header is only stripped when the redirect changes hostname. A redirect that keeps the host but downgrades the scheme from https to http, or moves to a different port, keeps the credentials attached, so they are sent over a channel or to a service the caller did not authenticate to. Compare scheme and port as well as hostname."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "requests/sessions.py": [
+      "# requests/sessions.py (module header, lines 1-40)\n# -*- coding: utf-8 -*-\n\n\"\"\"\nrequests.session\n~~~~~~~~~~~~~~~~\n\nThis module provides a Session object to manage and persist settings across\nrequests (cookies, auth, proxies).\n\"\"\"\nimport os\nimport sys\nimport time\nfrom datetime import timedelta\n\nfrom .auth import _basic_auth_str\nfrom .compat import cookielib, is_py3, OrderedDict, urljoin, urlparse, Mapping\nfrom .cookies import (\n    cookiejar_from_dict, extract_cookies_to_jar, RequestsCookieJar, merge_cookies)\nfrom .models import Request, PreparedRequest, DEFAULT_REDIRECT_LIMIT\nfrom .hooks import default_hooks, dispatch_hook\nfrom ._internal_utils import to_native_string\nfrom .utils import to_key_val_list, default_headers\nfrom .exceptions import (\n    TooManyRedirects, InvalidSchema, ChunkedEncodingError, ContentDecodingError)\n\nfrom .structures import CaseInsensitiveDict\nfrom .adapters import HTTPAdapter\n\nfrom .utils import (\n    requote_uri, get_environ_proxies, get_netrc_auth, should_bypass_proxies,\n    get_auth_from_url, rewind_body\n)\n\nfrom .status_codes import codes\n\n# formerly defined here, reexposed here for backward compatibility\nfrom .models import REDIRECT_STATI\n\n# Preferred clock, based on which one is more accurate on a given system.\nif sys.platform == 'win32':",
+      "# requests/sessions.py (lines 182-240)\npass\n\n            # Extract any cookies sent on the response to the cookiejar\n            # in the new request. Because we've mutated our copied prepared\n            # request, use the old one that we haven't yet touched.\n            extract_cookies_to_jar(prepared_request._cookies, req, resp.raw)\n            merge_cookies(prepared_request._cookies, self.cookies)\n            prepared_request.prepare_cookies(prepared_request._cookies)\n\n            # Rebuild auth and proxy information.\n            proxies = self.rebuild_proxies(prepared_request, proxies)\n            self.rebuild_auth(prepared_request, resp)\n\n            # A failed tell() sets `_body_position` to `object()`. This non-None\n            # value ensures `rewindable` will be True, allowing us to raise an\n            # UnrewindableBodyError, instead of hanging the connection.\n            rewindable = (\n                prepared_request._body_position is not None and\n                ('Content-Length' in headers or 'Transfer-Encoding' in headers)\n            )\n\n            # Attempt to rewind consumed file-like object.\n            if rewindable:\n                rewind_body(prepared_request)\n\n            # Override the original request.\n            req = prepared_request\n\n            if yield_requests:\n                yield req\n            else:\n\n                resp = self.send(\n                    req,\n                    stream=stream,\n                    timeout=timeout,\n                    verify=verify,\n                    cert=cert,\n                    proxies=proxies,\n                    allow_redirects=False,\n                    **adapter_kwargs\n                )\n\n                extract_cookies_to_jar(self.cookies, prepared_request, resp.raw)\n\n                # extract redirect url, if any, for the next loop\n                url = self.get_redirect_target(resp)\n                yield resp\n\n    def rebuild_auth(self, prepared_request, response):\n        \"\"\"When being redirected we may want to strip authentication from the\n        request to avoid leaking credentials. This method intelligently removes\n        and reapplies authentication where possible to avoid credential loss.\n        \"\"\"\n        headers = prepared_request.headers\n        url = prepared_request.url\n\n        if 'Authorization' in headers:\n            # If we get redirected to a new host, we should strip out any"
+    ]
+  },
+  "provenance": {
+    "source_repo": "psf/requests",
+    "source_commit": "3331e2aecdbf575dd60abef4df79c52d78610a83",
+    "source_url": "https://github.com/psf/requests/commit/3331e2aecdbf575dd60abef4df79c52d78610a83",
+    "direction": "revert",
+    "upstream_subject": "Strip Authorization header whenever root URL changes",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

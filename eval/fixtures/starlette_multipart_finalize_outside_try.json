@@ -1,0 +1,32 @@
+{
+  "pr_id": "starlette_multipart_finalize_outside_try",
+  "repo": "encode/starlette",
+  "pr_number": 0,
+  "pr_title": "Revert: Move parser.finalize() inside try/except in MultiPartParser.parse() (#3153)",
+  "is_clean": false,
+  "diff": "diff --git a/starlette/formparsers.py b/starlette/formparsers.py\nindex c0da678..8e389de 100644\n--- a/starlette/formparsers.py\n+++ b/starlette/formparsers.py\n@@ -266,11 +266,11 @@ class MultiPartParser:\n                     await part.file.seek(0)\n                 self._file_parts_to_write.clear()\n                 self._file_parts_to_finish.clear()\n-            parser.finalize()\n         except MultiPartException as exc:\n             # Close all the files if there was an error.\n             for file in self._files_to_close_on_error:\n                 file.close()\n             raise exc\n \n+        parser.finalize()\n         return FormData(self.items)\n",
+  "expected_comments": [
+    {
+      "file": "starlette/formparsers.py",
+      "line": 275,
+      "category": "bug",
+      "severity": "medium",
+      "description": "parser.finalize() now runs after the try/except rather than inside it. finalize is exactly where a truncated or malformed multipart body surfaces, so the exception it raises escapes unconverted and the cleanup that closes already-opened upload files never runs, leaking file handles on malformed input."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "starlette/formparsers.py": [
+      "# starlette/formparsers.py (module header, lines 1-40)\nfrom __future__ import annotations\n\nfrom collections.abc import AsyncGenerator\nfrom dataclasses import dataclass, field\nfrom enum import Enum\nfrom tempfile import SpooledTemporaryFile\nfrom typing import TYPE_CHECKING\nfrom urllib.parse import unquote_plus\n\nfrom starlette.datastructures import FormData, Headers, UploadFile\n\nif TYPE_CHECKING:\n    import python_multipart as multipart\n    from python_multipart.multipart import MultipartCallbacks, QuerystringCallbacks, parse_options_header\nelse:\n    try:\n        try:\n            import python_multipart as multipart\n            from python_multipart.multipart import parse_options_header\n        except ModuleNotFoundError:  # pragma: no cover\n            import multipart\n            from multipart.multipart import parse_options_header\n    except ModuleNotFoundError:  # pragma: no cover\n        multipart = None\n        parse_options_header = None\n\n\nclass FormMessage(Enum):\n    FIELD_START = 1\n    FIELD_NAME = 2\n    FIELD_DATA = 3\n    FIELD_END = 4\n    END = 5\n\n\n@dataclass\nclass MultipartPart:\n    content_disposition: bytes | None = None\n    field_name: str = \"\"\n    data: bytearray = field(default_factory=bytearray)",
+      "# starlette/formparsers.py (lines 206-264)\nif self._current_files > self.max_files:\n                raise MultiPartException(f\"Too many files. Maximum number of files is {self.max_files}.\")\n            filename = _user_safe_decode(options[b\"filename\"], self._charset)\n            tempfile = SpooledTemporaryFile(max_size=self.spool_max_size)\n            self._files_to_close_on_error.append(tempfile)\n            self._current_part.file = UploadFile(\n                file=tempfile,  # type: ignore[arg-type]\n                size=0,\n                filename=filename,\n                headers=Headers(raw=self._current_part.item_headers),\n            )\n        else:\n            self._current_fields += 1\n            if self._current_fields > self.max_fields:\n                raise MultiPartException(f\"Too many fields. Maximum number of fields is {self.max_fields}.\")\n            self._current_part.file = None\n\n    def on_end(self) -> None:\n        pass\n\n    async def parse(self) -> FormData:\n        # Parse the Content-Type header to get the multipart boundary.\n        _, params = parse_options_header(self.headers[\"Content-Type\"])\n        charset = params.get(b\"charset\", \"utf-8\")\n        if isinstance(charset, bytes):\n            charset = charset.decode(\"latin-1\")\n        self._charset = charset\n        try:\n            boundary = params[b\"boundary\"]\n        except KeyError:\n            raise MultiPartException(\"Missing boundary in multipart.\")\n\n        # Callbacks dictionary.\n        callbacks: MultipartCallbacks = {\n            \"on_part_begin\": self.on_part_begin,\n            \"on_part_data\": self.on_part_data,\n            \"on_part_end\": self.on_part_end,\n            \"on_header_field\": self.on_header_field,\n            \"on_header_value\": self.on_header_value,\n            \"on_header_end\": self.on_header_end,\n            \"on_headers_finished\": self.on_headers_finished,\n            \"on_end\": self.on_end,\n        }\n\n        # Create the parser.\n        parser = multipart.MultipartParser(boundary, callbacks)\n        try:\n            # Feed the parser with data from the request.\n            async for chunk in self.stream:\n                parser.write(chunk)\n                # Write file data, it needs to use await with the UploadFile methods\n                # that call the corresponding file methods *in a threadpool*,\n                # otherwise, if they were called directly in the callback methods above\n                # (regular, non-async functions), that would block the event loop in\n                # the main thread.\n                for part, data in self._file_parts_to_write:\n                    assert part.file  # for type checkers\n                    await part.file.write(data)\n                for part in self._file_parts_to_finish:"
+    ]
+  },
+  "provenance": {
+    "source_repo": "encode/starlette",
+    "source_commit": "c2e28786d1e73da045fa84e622f65c314a7171c1",
+    "source_url": "https://github.com/encode/starlette/commit/c2e28786d1e73da045fa84e622f65c314a7171c1",
+    "direction": "revert",
+    "upstream_subject": "Move parser.finalize() inside try/except in MultiPartParser.parse() (#3153)",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

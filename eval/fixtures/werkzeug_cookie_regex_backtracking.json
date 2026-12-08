@@ -1,0 +1,32 @@
+{
+  "pr_id": "werkzeug_cookie_regex_backtracking",
+  "repo": "pallets/werkzeug",
+  "pr_number": 0,
+  "pr_title": "Revert: improve `parse_cookie` performance",
+  "is_clean": false,
+  "diff": "diff --git a/src/werkzeug/http.py b/src/werkzeug/http.py\nindex 28712341..edf76fe7 100644\n--- a/src/werkzeug/http.py\n+++ b/src/werkzeug/http.py\n@@ -1267,16 +1267,16 @@ def is_hop_by_hop_header(key: str, connection: ds.HeaderSet | None = None) -> bo\n \n _cookie_re = re.compile(\n     r\"\"\"\n-    [ \\t]*+  # ignore leading space\n-    ([^ \\t=\";]++)  # key\n-    (?:[ \\t]*+=[ \\t]*+  # optional =value, ignoring invalid space\n+    [ \\t]*  # ignore leading space\n+    ([^ \\t=\";]+)  # key\n+    (?:[ \\t]*=[ \\t]*  # optional =value, ignoring invalid space\n         (\n-            \"(?:[^\\\\\"]|\\\\.)*+\"  # quoted value with backslash escapes\n+            \"(?:[^\\\\\"]|\\\\.)*\"  # quoted value with backslash escapes\n         |\n-            [^ \\t\";]*+  # token value\n+            [^ \\t\";]*  # token value\n         )\n     )?\n-    [ \\t]*+  # ignore trailing space\n+    [ \\t]*  # ignore trailing space\n     (?:;|\\Z)  # only if followed by semicolon or end\n     \"\"\",\n     flags=re.ASCII | re.VERBOSE,\n",
+  "expected_comments": [
+    {
+      "file": "src/werkzeug/http.py",
+      "line": 1271,
+      "category": "performance",
+      "severity": "high",
+      "description": "The possessive quantifiers in the cookie pattern have been replaced with ordinary greedy ones. The alternation and the optional value group can then backtrack against each other, so a crafted Cookie header of modest length can drive this match into quadratic or worse time on a request-path code path."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "src/werkzeug/http.py": [
+      "# src/werkzeug/http.py (module header, lines 1-40)\nfrom __future__ import annotations\n\nimport collections.abc as cabc\nimport datetime as dt\nimport email.utils\nimport hashlib\nimport re\nimport typing as t\nimport warnings\nimport wsgiref.types as wt\nfrom base64 import b64encode\nfrom enum import Enum\nfrom time import mktime\nfrom time import struct_time\nfrom urllib.parse import quote\nfrom urllib.parse import unquote\n\nfrom ._internal import _dt_as_utc\nfrom ._internal import _plain_int\n\n_token_chars = frozenset(\n    \"!#$%&'*+-.0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ^_`abcdefghijklmnopqrstuvwxyz|~\"\n)\n_HTTP_STATUS_CODES = {\n    100: \"Continue\",\n    101: \"Switching Protocols\",\n    102: \"Processing\",\n    103: \"Early Hints\",  # see RFC 8297\n    200: \"OK\",\n    201: \"Created\",\n    202: \"Accepted\",\n    203: \"Non Authoritative Information\",\n    204: \"No Content\",\n    205: \"Reset Content\",\n    206: \"Partial Content\",\n    207: \"Multi Status\",\n    208: \"Already Reported\",  # see RFC 5842\n    226: \"IM Used\",  # see RFC 3229\n    300: \"Multiple Choices\",\n    301: \"Moved Permanently\",",
+      "# src/werkzeug/http.py (lines 1207-1265)\nfor key, value in headers\n        if not is_hop_by_hop_header(key, connection)\n    ]\n\n\ndef _is_entity_header(header: str) -> bool:\n    \"\"\"Check if a header is an entity header.\n\n    This is defined in https://httpwg.org/specs/rfc9110.html#status.304 and\n    https://httpwg.org/specs/rfc9110.html#representation.metadata.\n\n    :param header: The header key to check.\n\n    .. deprecated:: 3.2\n        Will be removed in Werkzeug 4.0. Use ``Response`` instead.\n\n    .. versionchanged:: 3.2\n        The list of headers is updated to RFC 9110.\n\n    .. versionadded:: 0.5\n    \"\"\"\n    return header.lower() in {\n        \"content-type\",\n        \"content-encoding\",\n        \"content-language\",\n        \"content-length\",\n    }\n\n\n_hop_by_hop_headers = frozenset(\n    (\n        \"connection\",\n        \"proxy-connection\",\n        \"keep-alive\",\n        \"te\",\n        \"transfer-encoding\",\n        \"upgrade\",\n    )\n)\n\n\ndef is_hop_by_hop_header(key: str, connection: ds.HeaderSet | None = None) -> bool:\n    \"\"\"Check if a header should be removed by a proxy.\n\n    This is defined in https://httpwg.org/specs/rfc9110.html#field.connection.\n    All headers to remove should be listed in the ``Connection`` header. In case\n    it's not given, there is a set of headers that is always removed.\n\n    :param key: The header key to check.\n    :param connection: The parsed ``Connection`` header.\n\n    .. versionchanged:: 3.2\n        Accepts a parsed ``Connection`` header to check against. The list of\n        headers to always remove is updated to RFC 9110.\n\n    .. versionadded:: 0.5\n    \"\"\"\n    key = key.lower()\n    return key in _hop_by_hop_headers or (connection is not None and key in connection)"
+    ]
+  },
+  "provenance": {
+    "source_repo": "pallets/werkzeug",
+    "source_commit": "89e6975ad98654dc5e5f3c8f53a50739dd6dfd03",
+    "source_url": "https://github.com/pallets/werkzeug/commit/89e6975ad98654dc5e5f3c8f53a50739dd6dfd03",
+    "direction": "revert",
+    "upstream_subject": "improve `parse_cookie` performance",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

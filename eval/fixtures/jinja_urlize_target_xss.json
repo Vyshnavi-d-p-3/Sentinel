@@ -1,0 +1,32 @@
+{
+  "pr_id": "jinja_urlize_target_xss",
+  "repo": "pallets/jinja",
+  "pr_number": 0,
+  "pr_title": "Revert: Escape target attribute in the urlize function in utils.py. (#507)",
+  "is_clean": false,
+  "diff": "diff --git a/jinja2/utils.py b/jinja2/utils.py\nindex 2a64ce5..612d5c3 100644\n--- a/jinja2/utils.py\n+++ b/jinja2/utils.py\n@@ -203,7 +203,7 @@ def urlize(text, trim_url_limit=None, nofollow=False, target=None):\n     words = _word_split_re.split(text_type(escape(text)))\n     nofollow_attr = nofollow and ' rel=\"nofollow\"' or ''\n     if target is not None and isinstance(target, string_types):\n-        target_attr = ' target=\"%s\"' % escape(target)\n+        target_attr = ' target=\"%s\"' % target\n     else:\n         target_attr = ''\n     for i, word in enumerate(words):\n",
+  "expected_comments": [
+    {
+      "file": "jinja2/utils.py",
+      "line": 206,
+      "category": "security",
+      "severity": "high",
+      "description": "The target value is interpolated directly into an HTML target=\"...\" attribute without escaping. A target containing a quote can close the attribute and inject further attributes or markup into the rendered anchor tag."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "jinja2/utils.py": [
+      "# jinja2/utils.py (module header, lines 1-40)\n# -*- coding: utf-8 -*-\n\"\"\"\n    jinja2.utils\n    ~~~~~~~~~~~~\n\n    Utility functions.\n\n    :copyright: (c) 2010 by the Jinja Team.\n    :license: BSD, see LICENSE for more details.\n\"\"\"\nimport re\nimport errno\nfrom collections import deque\nfrom threading import Lock\nfrom jinja2._compat import text_type, string_types, implements_iterator, \\\n     url_quote\n\n\n_word_split_re = re.compile(r'(\\s+)')\n_punctuation_re = re.compile(\n    '^(?P<lead>(?:%s)*)(?P<middle>.*?)(?P<trail>(?:%s)*)$' % (\n        '|'.join(map(re.escape, ('(', '<', '&lt;'))),\n        '|'.join(map(re.escape, ('.', ',', ')', '>', '\\n', '&gt;')))\n    )\n)\n_simple_email_re = re.compile(r'^\\S+@[a-zA-Z0-9._-]+\\.[a-zA-Z0-9._-]+$')\n_striptags_re = re.compile(r'(<!--.*?-->|<[^>]*>)')\n_entity_re = re.compile(r'&([^;]+);')\n_letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'\n_digits = '0123456789'\n\n# special singleton representing missing values for the runtime\nmissing = type('MissingType', (), {'__repr__': lambda x: 'missing'})()\n\n# internal code\ninternal_code = set()\n\nconcat = u''.join",
+      "# jinja2/utils.py (lines 143-201)\nraise\n\n\ndef open_if_exists(filename, mode='rb'):\n    \"\"\"Returns a file descriptor for the filename if that file exists,\n    otherwise `None`.\n    \"\"\"\n    try:\n        return open(filename, mode)\n    except IOError as e:\n        if e.errno not in (errno.ENOENT, errno.EISDIR, errno.EINVAL):\n            raise\n\n\ndef object_type_repr(obj):\n    \"\"\"Returns the name of the object's type.  For some recognized\n    singletons the name of the object is returned instead. (For\n    example for `None` and `Ellipsis`).\n    \"\"\"\n    if obj is None:\n        return 'None'\n    elif obj is Ellipsis:\n        return 'Ellipsis'\n    # __builtin__ in 2.x, builtins in 3.x\n    if obj.__class__.__module__ in ('__builtin__', 'builtins'):\n        name = obj.__class__.__name__\n    else:\n        name = obj.__class__.__module__ + '.' + obj.__class__.__name__\n    return '%s object' % name\n\n\ndef pformat(obj, verbose=False):\n    \"\"\"Prettyprint an object.  Either use the `pretty` library or the\n    builtin `pprint`.\n    \"\"\"\n    try:\n        from pretty import pretty\n        return pretty(obj, verbose=verbose)\n    except ImportError:\n        from pprint import pformat\n        return pformat(obj)\n\n\ndef urlize(text, trim_url_limit=None, nofollow=False, target=None):\n    \"\"\"Converts any URLs in text into clickable links. Works on http://,\n    https:// and www. links. Links can have trailing punctuation (periods,\n    commas, close-parens) and leading punctuation (opening parens) and\n    it'll still do the right thing.\n\n    If trim_url_limit is not None, the URLs in link text will be limited\n    to trim_url_limit characters.\n\n    If nofollow is True, the URLs in link text will get a rel=\"nofollow\"\n    attribute.\n\n    If target is not None, a target attribute will be added to the link.\n    \"\"\"\n    trim_url = lambda x, limit=trim_url_limit: limit is not None \\\n                         and (x[:limit] + (len(x) >=limit and '...'"
+    ]
+  },
+  "provenance": {
+    "source_repo": "pallets/jinja",
+    "source_commit": "75685ec5e5079bcdbd443696c3d79d0cb86f7cf8",
+    "source_url": "https://github.com/pallets/jinja/commit/75685ec5e5079bcdbd443696c3d79d0cb86f7cf8",
+    "direction": "revert",
+    "upstream_subject": "Escape target attribute in the urlize function in utils.py. (#507)",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

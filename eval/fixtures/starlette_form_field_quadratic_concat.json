@@ -1,0 +1,32 @@
+{
+  "pr_id": "starlette_form_field_quadratic_concat",
+  "repo": "encode/starlette",
+  "pr_number": 0,
+  "pr_title": "Revert: Use `bytearray` for field accumulation in `FormParser` (#3179)",
+  "is_clean": false,
+  "diff": "diff --git a/starlette/formparsers.py b/starlette/formparsers.py\nindex d1723d5..c0da678 100644\n--- a/starlette/formparsers.py\n+++ b/starlette/formparsers.py\n@@ -93,8 +93,8 @@ class FormParser:\n \n         # Create the parser.\n         parser = multipart.QuerystringParser(callbacks)\n-        field_name = bytearray()\n-        field_value = bytearray()\n+        field_name = b\"\"\n+        field_value = b\"\"\n \n         items: list[tuple[str, str | UploadFile]] = []\n \n@@ -108,12 +108,12 @@ class FormParser:\n             self.messages.clear()\n             for message_type, message_bytes in messages:\n                 if message_type == FormMessage.FIELD_START:\n-                    field_name = bytearray()\n-                    field_value = bytearray()\n+                    field_name = b\"\"\n+                    field_value = b\"\"\n                 elif message_type == FormMessage.FIELD_NAME:\n-                    field_name.extend(message_bytes)\n+                    field_name += message_bytes\n                 elif message_type == FormMessage.FIELD_DATA:\n-                    field_value.extend(message_bytes)\n+                    field_value += message_bytes\n                 elif message_type == FormMessage.FIELD_END:\n                     name = unquote_plus(field_name.decode(\"latin-1\"))\n                     value = unquote_plus(field_value.decode(\"latin-1\"))\n",
+  "expected_comments": [
+    {
+      "file": "starlette/formparsers.py",
+      "line": 114,
+      "category": "performance",
+      "severity": "medium",
+      "description": "Field data is accumulated with += on an immutable bytes object, so every chunk copies everything received so far. Parsing one large form field becomes quadratic in its size. Accumulate into a bytearray and decode once at the end."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "starlette/formparsers.py": [
+      "# starlette/formparsers.py (module header, lines 1-40)\nfrom __future__ import annotations\n\nfrom collections.abc import AsyncGenerator\nfrom dataclasses import dataclass, field\nfrom enum import Enum\nfrom tempfile import SpooledTemporaryFile\nfrom typing import TYPE_CHECKING\nfrom urllib.parse import unquote_plus\n\nfrom starlette.datastructures import FormData, Headers, UploadFile\n\nif TYPE_CHECKING:\n    import python_multipart as multipart\n    from python_multipart.multipart import MultipartCallbacks, QuerystringCallbacks, parse_options_header\nelse:\n    try:\n        try:\n            import python_multipart as multipart\n            from python_multipart.multipart import parse_options_header\n        except ModuleNotFoundError:  # pragma: no cover\n            import multipart\n            from multipart.multipart import parse_options_header\n    except ModuleNotFoundError:  # pragma: no cover\n        multipart = None\n        parse_options_header = None\n\n\nclass FormMessage(Enum):\n    FIELD_START = 1\n    FIELD_NAME = 2\n    FIELD_DATA = 3\n    FIELD_END = 4\n    END = 5\n\n\n@dataclass\nclass MultipartPart:\n    content_disposition: bytes | None = None\n    field_name: str = \"\"\n    data: bytearray = field(default_factory=bytearray)",
+      "# starlette/formparsers.py (lines 33-91)\nEND = 5\n\n\n@dataclass\nclass MultipartPart:\n    content_disposition: bytes | None = None\n    field_name: str = \"\"\n    data: bytearray = field(default_factory=bytearray)\n    file: UploadFile | None = None\n    item_headers: list[tuple[bytes, bytes]] = field(default_factory=list)\n\n\ndef _user_safe_decode(src: bytes | bytearray, codec: str) -> str:\n    try:\n        return src.decode(codec)\n    except (UnicodeDecodeError, LookupError):\n        return src.decode(\"latin-1\")\n\n\nclass MultiPartException(Exception):\n    def __init__(self, message: str) -> None:\n        self.message = message\n\n\nclass FormParser:\n    def __init__(self, headers: Headers, stream: AsyncGenerator[bytes, None]) -> None:\n        assert multipart is not None, \"The `python-multipart` library must be installed to use form parsing.\"\n        self.headers = headers\n        self.stream = stream\n        self.messages: list[tuple[FormMessage, bytes]] = []\n\n    def on_field_start(self) -> None:\n        message = (FormMessage.FIELD_START, b\"\")\n        self.messages.append(message)\n\n    def on_field_name(self, data: bytes, start: int, end: int) -> None:\n        message = (FormMessage.FIELD_NAME, data[start:end])\n        self.messages.append(message)\n\n    def on_field_data(self, data: bytes, start: int, end: int) -> None:\n        message = (FormMessage.FIELD_DATA, data[start:end])\n        self.messages.append(message)\n\n    def on_field_end(self) -> None:\n        message = (FormMessage.FIELD_END, b\"\")\n        self.messages.append(message)\n\n    def on_end(self) -> None:\n        message = (FormMessage.END, b\"\")\n        self.messages.append(message)\n\n    async def parse(self) -> FormData:\n        # Callbacks dictionary.\n        callbacks: QuerystringCallbacks = {\n            \"on_field_start\": self.on_field_start,\n            \"on_field_name\": self.on_field_name,\n            \"on_field_data\": self.on_field_data,\n            \"on_field_end\": self.on_field_end,\n            \"on_end\": self.on_end,"
+    ]
+  },
+  "provenance": {
+    "source_repo": "encode/starlette",
+    "source_commit": "789b9269fd3f3d6ab28781624f151e44432463cd",
+    "source_url": "https://github.com/encode/starlette/commit/789b9269fd3f3d6ab28781624f151e44432463cd",
+    "direction": "revert",
+    "upstream_subject": "Use `bytearray` for field accumulation in `FormParser` (#3179)",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

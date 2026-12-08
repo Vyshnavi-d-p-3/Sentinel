@@ -1,0 +1,32 @@
+{
+  "pr_id": "axios_loose_equality_absolute_urls",
+  "repo": "axios/axios",
+  "pr_number": 0,
+  "pr_title": "Revert: fix(core): use strict equality in buildFullPath check (#7252)",
+  "is_clean": false,
+  "diff": "diff --git a/lib/core/buildFullPath.js b/lib/core/buildFullPath.js\nindex 9cb9d7c6..3050bd64 100644\n--- a/lib/core/buildFullPath.js\n+++ b/lib/core/buildFullPath.js\n@@ -15,7 +15,7 @@ import combineURLs from '../helpers/combineURLs.js';\n  */\n export default function buildFullPath(baseURL, requestedURL, allowAbsoluteUrls) {\n   let isRelativeUrl = !isAbsoluteURL(requestedURL);\n-  if (baseURL && (isRelativeUrl || allowAbsoluteUrls === false)) {\n+  if (baseURL && (isRelativeUrl || allowAbsoluteUrls == false)) {\n     return combineURLs(baseURL, requestedURL);\n   }\n   return requestedURL;\n",
+  "expected_comments": [
+    {
+      "file": "lib/core/buildFullPath.js",
+      "line": 18,
+      "category": "bug",
+      "severity": "medium",
+      "description": "allowAbsoluteUrls is compared with loose equality, so 0, empty string, null and undefined all satisfy the check. A caller who leaves the option unset gets the branch intended for an explicit false, and an absolute request URL is silently rewritten against baseURL."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "lib/core/buildFullPath.js": [
+      "# lib/core/buildFullPath.js (module header, lines 1-22)\n'use strict';\n\nimport isAbsoluteURL from '../helpers/isAbsoluteURL.js';\nimport combineURLs from '../helpers/combineURLs.js';\n\n/**\n * Creates a new URL by combining the baseURL with the requestedURL,\n * only when the requestedURL is not already an absolute URL.\n * If the requestURL is absolute, this function returns the requestedURL untouched.\n *\n * @param {string} baseURL The base URL\n * @param {string} requestedURL Absolute or relative URL to combine\n *\n * @returns {string} The combined full path\n */\nexport default function buildFullPath(baseURL, requestedURL, allowAbsoluteUrls) {\n  let isRelativeUrl = !isAbsoluteURL(requestedURL);\n  if (baseURL && (isRelativeUrl || allowAbsoluteUrls == false)) {\n    return combineURLs(baseURL, requestedURL);\n  }\n  return requestedURL;\n}",
+      "# lib/core/buildFullPath.js (lines 1-13)\n'use strict';\n\nimport isAbsoluteURL from '../helpers/isAbsoluteURL.js';\nimport combineURLs from '../helpers/combineURLs.js';\n\n/**\n * Creates a new URL by combining the baseURL with the requestedURL,\n * only when the requestedURL is not already an absolute URL.\n * If the requestURL is absolute, this function returns the requestedURL untouched.\n *\n * @param {string} baseURL The base URL\n * @param {string} requestedURL Absolute or relative URL to combine\n *"
+    ]
+  },
+  "provenance": {
+    "source_repo": "axios/axios",
+    "source_commit": "f53ebf21989164a1f41b85f012bc545c17df7f16",
+    "source_url": "https://github.com/axios/axios/commit/f53ebf21989164a1f41b85f012bc545c17df7f16",
+    "direction": "revert",
+    "upstream_subject": "fix(core): use strict equality in buildFullPath check (#7252)",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

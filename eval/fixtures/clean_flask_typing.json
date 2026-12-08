@@ -1,0 +1,23 @@
+{
+  "pr_id": "clean_flask_typing",
+  "repo": "pallets/flask",
+  "pr_number": 0,
+  "pr_title": "fix typing",
+  "is_clean": true,
+  "diff": "diff --git a/src/flask/sansio/app.py b/src/flask/sansio/app.py\nindex 74c5b323..4d9d4127 100644\n--- a/src/flask/sansio/app.py\n+++ b/src/flask/sansio/app.py\n@@ -1,5 +1,6 @@\n from __future__ import annotations\n \n+import collections.abc as cabc\n import logging\n import os\n import sys\n@@ -273,7 +274,7 @@ class App(Scaffold):\n     #: .. versionadded:: 1.0\n     test_cli_runner_class: type[FlaskCliRunner] | None = None\n \n-    default_config: dict[str, t.Any]\n+    default_config: cabc.Mapping[str, t.Any]\n     response_class: type[Response]\n \n     def __init__(\n",
+  "expected_comments": [],
+  "expected_no_comments": [],
+  "context_files": {
+    "src/flask/sansio/app.py": [
+      "# src/flask/sansio/app.py (module header, lines 1-40)\nfrom __future__ import annotations\n\nimport collections.abc as cabc\nimport logging\nimport os\nimport sys\nimport typing as t\nfrom datetime import timedelta\nfrom itertools import chain\n\nfrom werkzeug.exceptions import Aborter\nfrom werkzeug.exceptions import BadRequest\nfrom werkzeug.exceptions import BadRequestKeyError\nfrom werkzeug.routing import BuildError\nfrom werkzeug.routing import Map\nfrom werkzeug.routing import Rule\nfrom werkzeug.sansio.response import Response\nfrom werkzeug.utils import cached_property\nfrom werkzeug.utils import redirect as _wz_redirect\n\nfrom .. import typing as ft\nfrom ..config import Config\nfrom ..config import ConfigAttribute\nfrom ..ctx import _AppCtxGlobals\nfrom ..helpers import _split_blueprint_path\nfrom ..helpers import get_debug_flag\nfrom ..json.provider import DefaultJSONProvider\nfrom ..json.provider import JSONProvider\nfrom ..logging import create_logger\nfrom ..templating import DispatchingJinjaLoader\nfrom ..templating import Environment\nfrom .scaffold import _endpoint_from_view_func\nfrom .scaffold import find_package\nfrom .scaffold import Scaffold\nfrom .scaffold import setupmethod\n\nif t.TYPE_CHECKING:  # pragma: no cover\n    from werkzeug.wrappers import Response as BaseResponse\n\n    from ..testing import FlaskClient"
+    ]
+  },
+  "provenance": {
+    "source_repo": "pallets/flask",
+    "source_commit": "d086db856be187255b8ec61ef409357393020f32",
+    "source_url": "https://github.com/pallets/flask/commit/d086db856be187255b8ec61ef409357393020f32",
+    "direction": "forward",
+    "upstream_subject": "fix typing",
+    "label_basis": "Real upstream commit that does not change behaviour; no comment expected."
+  }
+}

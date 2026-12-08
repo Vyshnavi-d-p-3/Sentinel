@@ -1,0 +1,32 @@
+{
+  "pr_id": "werkzeug_log_control_chars",
+  "repo": "pallets/werkzeug",
+  "pr_number": 0,
+  "pr_title": "Revert: escape ASCII control characters in request log",
+  "is_clean": false,
+  "diff": "diff --git a/src/werkzeug/serving.py b/src/werkzeug/serving.py\nindex c549f24a..7d40d90e 100644\n--- a/src/werkzeug/serving.py\n+++ b/src/werkzeug/serving.py\n@@ -425,12 +425,6 @@ class WSGIRequestHandler(BaseHTTPRequestHandler):\n     def port_integer(self) -> int:\n         return self.client_address[1]\n \n-    # Escape control characters. This is defined (but private) in Python 3.12.\n-    _control_char_table = str.maketrans(\n-        {c: rf\"\\x{c:02x}\" for c in [*range(0x20), *range(0x7F, 0xA0)]}\n-    )\n-    _control_char_table[ord(\"\\\\\")] = r\"\\\\\"\n-\n     def log_request(self, code: int | str = \"-\", size: int | str = \"-\") -> None:\n         try:\n             path = uri_to_iri(self.path)\n@@ -439,8 +433,6 @@ class WSGIRequestHandler(BaseHTTPRequestHandler):\n             # path isn't set if the requestline was bad\n             msg = self.requestline\n \n-        # Escape control characters that may be in the decoded path.\n-        msg = msg.translate(self._control_char_table)\n         code = str(code)\n \n         if code[0] == \"1\":  # 1xx - Informational\n",
+  "expected_comments": [
+    {
+      "file": "src/werkzeug/serving.py",
+      "line": 436,
+      "category": "security",
+      "severity": "medium",
+      "description": "The request line is written to the log without escaping control characters. A request path containing CR, LF, or terminal escape sequences can forge additional log lines or drive a terminal that renders the log, which is log injection."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "src/werkzeug/serving.py": [
+      "# src/werkzeug/serving.py (module header, lines 1-40)\n\"\"\"A WSGI and HTTP server for use **during development only**. This\nserver is convenient to use, but is not designed to be particularly\nstable, secure, or efficient. Use a dedicate WSGI server and HTTP\nserver when deploying to production.\n\nIt provides features like interactive debugging and code reloading. Use\n``run_simple`` to start the server. Put this in a ``run.py`` script:\n\n.. code-block:: python\n\n    from myapp import create_app\n    from werkzeug import run_simple\n\"\"\"\nfrom __future__ import annotations\n\nimport errno\nimport io\nimport os\nimport selectors\nimport socket\nimport socketserver\nimport sys\nimport typing as t\nfrom datetime import datetime as dt\nfrom datetime import timedelta\nfrom datetime import timezone\nfrom http.server import BaseHTTPRequestHandler\nfrom http.server import HTTPServer\nfrom urllib.parse import unquote\nfrom urllib.parse import urlsplit\n\nfrom ._internal import _log\nfrom ._internal import _wsgi_encoding_dance\nfrom .exceptions import InternalServerError\nfrom .urls import uri_to_iri\n\ntry:\n    import ssl\nexcept ImportError:",
+      "# src/werkzeug/serving.py (lines 365-423)\nexcept (ConnectionError, socket.timeout) as e:\n            self.connection_dropped(e, environ)\n        except Exception as e:\n            if self.server.passthrough_errors:\n                raise\n\n            if status_sent is not None and chunk_response:\n                self.close_connection = True\n\n            try:\n                # if we haven't yet sent the headers but they are set\n                # we roll back to be able to set them again.\n                if status_sent is None:\n                    status_set = None\n                    headers_set = None\n                execute(InternalServerError())\n            except Exception:\n                pass\n\n            from .debug.tbtools import DebugTraceback\n\n            msg = DebugTraceback(e).render_traceback_text()\n            self.server.log(\"error\", f\"Error on request:\\n{msg}\")\n\n    def handle(self) -> None:\n        \"\"\"Handles a request ignoring dropped connections.\"\"\"\n        try:\n            super().handle()\n        except (ConnectionError, socket.timeout) as e:\n            self.connection_dropped(e)\n        except Exception as e:\n            if self.server.ssl_context is not None and is_ssl_error(e):\n                self.log_error(\"SSL error occurred: %s\", e)\n            else:\n                raise\n\n    def connection_dropped(\n        self, error: BaseException, environ: WSGIEnvironment | None = None\n    ) -> None:\n        \"\"\"Called if the connection was closed by the client.  By default\n        nothing happens.\n        \"\"\"\n\n    def __getattr__(self, name: str) -> t.Any:\n        # All HTTP methods are handled by run_wsgi.\n        if name.startswith(\"do_\"):\n            return self.run_wsgi\n\n        # All other attributes are forwarded to the base class.\n        return getattr(super(), name)\n\n    def address_string(self) -> str:\n        if getattr(self, \"environ\", None):\n            return self.environ[\"REMOTE_ADDR\"]  # type: ignore\n\n        if not self.client_address:\n            return \"<local>\"\n\n        return self.client_address[0]"
+    ]
+  },
+  "provenance": {
+    "source_repo": "pallets/werkzeug",
+    "source_commit": "e5a3aff363eab792e93ce329c0325bef2e8c5b56",
+    "source_url": "https://github.com/pallets/werkzeug/commit/e5a3aff363eab792e93ce329c0325bef2e8c5b56",
+    "direction": "revert",
+    "upstream_subject": "escape ASCII control characters in request log",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

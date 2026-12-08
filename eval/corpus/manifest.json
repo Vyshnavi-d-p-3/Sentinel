@@ -1,0 +1,614 @@
+{
+  "_meta": {
+    "version": "corpus-v1",
+    "generated_by": "eval/scripts/build_corpus.py",
+    "description": "Every fixture is a byte-faithful diff taken from a public open-source repository's git history. Nothing in the diffs is written by hand.",
+    "method": {
+      "labeled": "direction=revert. The diff is the INVERSE of a real upstream fix commit, so the new side of the diff contains the defect exactly as it existed in that project before the fix landed. The expected comment describes the defect the upstream fix removed; source_url cites the fix commit so any label can be checked against the project's own fix.",
+      "clean": "direction=forward. The diff is a real upstream commit that changes documentation, comments, typing, or otherwise does not alter behavior. No comment is expected.",
+      "line_tolerance": "Expected line numbers are new-side line numbers produced by git, not estimates. The scorer matches within +/- EvalScorer.line_tolerance lines (5 by default) because a reviewer may reasonably anchor a finding a line or two away from the exact statement.",
+      "categories": "Only security, bug, and performance are labeled. style and suggestion are deliberately left unlabeled: whether a real diff deserves a style note is a matter of house convention, not ground truth, and inventing those labels would make the score look better than the evidence supports. See eval/README.md.",
+      "known_limits": "Labeled fixtures are reverted fixes, so the defect is one a maintainer eventually judged worth fixing; this is not a random sample of review-worthy code. Clean fixtures skew toward documentation, comment, and typing changes."
+    }
+  },
+  "repos": {
+    "pallets/flask": "https://github.com/pallets/flask",
+    "pallets/werkzeug": "https://github.com/pallets/werkzeug",
+    "pallets/jinja": "https://github.com/pallets/jinja",
+    "psf/requests": "https://github.com/psf/requests",
+    "urllib3/urllib3": "https://github.com/urllib3/urllib3",
+    "encode/starlette": "https://github.com/encode/starlette",
+    "tiangolo/fastapi": "https://github.com/tiangolo/fastapi",
+    "expressjs/express": "https://github.com/expressjs/express",
+    "expressjs/body-parser": "https://github.com/expressjs/body-parser",
+    "axios/axios": "https://github.com/axios/axios"
+  },
+  "fixtures": [
+    {
+      "id": "express_open_redirect",
+      "repo": "expressjs/express",
+      "commit": "0867302ddbde0e9463d0564fea5861feb708c2dd",
+      "direction": "revert",
+      "path": "lib/response.js",
+      "upstream_subject": "Prevent open redirect allow list bypass due to encodeurl",
+      "expected_comments": [
+        {
+          "file": "lib/response.js",
+          "line": 915,
+          "category": "security",
+          "severity": "critical",
+          "description": "res.location passes a caller-supplied URL straight through encodeUrl and sets it as the Location header. encodeUrl can rewrite the host portion, so a URL that passed an upstream allow-list check can resolve to a different host once encoded, producing an open redirect. The host must be compared before and after encoding."
+        }
+      ],
+      "source_url": "https://github.com/expressjs/express/commit/0867302ddbde0e9463d0564fea5861feb708c2dd"
+    },
+    {
+      "id": "express_jsonp_xss",
+      "repo": "expressjs/express",
+      "commit": "64a234958a9704bb68793fbed30b2d2a00a4285a",
+      "direction": "revert",
+      "path": "lib/response.js",
+      "upstream_subject": "fix jsonp whitespace escape. Closes #1132",
+      "expected_comments": [
+        {
+          "file": "lib/response.js",
+          "line": 226,
+          "category": "security",
+          "severity": "high",
+          "description": "The JSONP body is JSON.stringify output with no escaping of U+2028 and U+2029. Those characters are valid in JSON strings but are line terminators in JavaScript, so attacker-controlled data can break out of the string literal in the callback wrapper and execute script."
+        }
+      ],
+      "source_url": "https://github.com/expressjs/express/commit/64a234958a9704bb68793fbed30b2d2a00a4285a"
+    },
+    {
+      "id": "bodyparser_param_count_dos",
+      "repo": "expressjs/body-parser",
+      "commit": "b204886a6744b0b6d297cd0e849d75de836f3b63",
+      "direction": "revert",
+      "path": "lib/types/urlencoded.js",
+      "upstream_subject": "sec: security patch for CVE-2025-13466",
+      "expected_comments": [
+        {
+          "file": "lib/types/urlencoded.js",
+          "line": 134,
+          "category": "security",
+          "severity": "high",
+          "description": "parameterCount splits the entire request body on '&' and allocates the full array before comparing its length against the limit. A body with a very large number of parameters is fully materialized in memory before the limit rejects it, so the parameter limit does not bound memory use. Count incrementally and bail out once the limit is exceeded."
+        }
+      ],
+      "source_url": "https://github.com/expressjs/body-parser/commit/b204886a6744b0b6d297cd0e849d75de836f3b63"
+    },
+    {
+      "id": "jinja_urlize_target_xss",
+      "repo": "pallets/jinja",
+      "commit": "75685ec5e5079bcdbd443696c3d79d0cb86f7cf8",
+      "direction": "revert",
+      "path": "jinja2/utils.py",
+      "upstream_subject": "Escape target attribute in the urlize function in utils.py. (#507)",
+      "expected_comments": [
+        {
+          "file": "jinja2/utils.py",
+          "line": 206,
+          "category": "security",
+          "severity": "high",
+          "description": "The target value is interpolated directly into an HTML target=\"...\" attribute without escaping. A target containing a quote can close the attribute and inject further attributes or markup into the rendered anchor tag."
+        }
+      ],
+      "source_url": "https://github.com/pallets/jinja/commit/75685ec5e5079bcdbd443696c3d79d0cb86f7cf8"
+    },
+    {
+      "id": "axios_mergeconfig_proto_pollution",
+      "repo": "axios/axios",
+      "commit": "17b90d0be692f1704e4623731163285b0480520f",
+      "direction": "revert",
+      "path": "lib/core/mergeConfig.js",
+      "expected_comments": [
+        {
+          "file": "lib/core/mergeConfig.js",
+          "line": 102,
+          "category": "security",
+          "severity": "high",
+          "description": "Config values are read with plain property access, so properties inherited from Object.prototype are treated as caller-supplied config. If any dependency has polluted the prototype, those values silently become part of the merged request config. Read each property only when hasOwnProp confirms it is an own property."
+        }
+      ],
+      "source_url": "https://github.com/axios/axios/commit/17b90d0be692f1704e4623731163285b0480520f",
+      "upstream_subject": "fix(security): guard mergeConfig value reads with hasOwnProp"
+    },
+    {
+      "id": "axios_socketpath_proto_pollution",
+      "repo": "axios/axios",
+      "commit": "140a17944a6ff175611597c874e218ad6c2afd1c",
+      "direction": "revert",
+      "path": "lib/adapters/http.js",
+      "expected_comments": [
+        {
+          "file": "lib/adapters/http.js",
+          "line": 793,
+          "category": "security",
+          "severity": "high",
+          "description": "socketPath and allowedSocketPaths are read directly off config rather than as own properties. A polluted Object.prototype can therefore supply a socketPath the caller never set, redirecting the request to an attacker-chosen unix socket, and can equally supply an allowedSocketPaths entry that defeats the allow-list check below."
+        }
+      ],
+      "source_url": "https://github.com/axios/axios/commit/140a17944a6ff175611597c874e218ad6c2afd1c",
+      "upstream_subject": "fix: guard socketPath with own() to prevent prototype pollution SSRF (#10901)"
+    },
+    {
+      "id": "werkzeug_debugger_title_xss",
+      "repo": "pallets/werkzeug",
+      "commit": "7475264b7ec79c3a384929639e66a0c50cef6c29",
+      "direction": "revert",
+      "path": "src/werkzeug/debug/tbtools.py",
+      "upstream_subject": "debugger escapes title",
+      "expected_comments": [
+        {
+          "file": "src/werkzeug/debug/tbtools.py",
+          "line": 330,
+          "category": "security",
+          "severity": "high",
+          "description": "The exception summary is placed into the debugger page's title without escaping, while every neighbouring field is escaped. Exception text frequently contains request data, so this renders attacker-influenced content as raw HTML in the debugger page."
+        }
+      ],
+      "source_url": "https://github.com/pallets/werkzeug/commit/7475264b7ec79c3a384929639e66a0c50cef6c29"
+    },
+    {
+      "id": "requests_auth_header_leak_on_redirect",
+      "repo": "psf/requests",
+      "commit": "3331e2aecdbf575dd60abef4df79c52d78610a83",
+      "direction": "revert",
+      "path": "requests/sessions.py",
+      "upstream_subject": "Strip Authorization header whenever root URL changes",
+      "expected_comments": [
+        {
+          "file": "requests/sessions.py",
+          "line": 245,
+          "category": "security",
+          "severity": "critical",
+          "description": "The Authorization header is only stripped when the redirect changes hostname. A redirect that keeps the host but downgrades the scheme from https to http, or moves to a different port, keeps the credentials attached, so they are sent over a channel or to a service the caller did not authenticate to. Compare scheme and port as well as hostname."
+        }
+      ],
+      "source_url": "https://github.com/psf/requests/commit/3331e2aecdbf575dd60abef4df79c52d78610a83"
+    },
+    {
+      "id": "urllib3_duplicate_transfer_encoding",
+      "repo": "urllib3/urllib3",
+      "commit": "0175d41c017f766b2c97597ecd64c39a6da09c79",
+      "direction": "revert",
+      "path": "src/urllib3/connection.py",
+      "upstream_subject": "Don't emit multiple Transfer-Encoding headers in request_chunked()",
+      "expected_comments": [
+        {
+          "file": "src/urllib3/connection.py",
+          "line": 310,
+          "category": "security",
+          "severity": "medium",
+          "description": "The membership test uses the caller's headers mapping with its original casing, so a caller who passes 'Transfer-Encoding' rather than the lowercase spelling does not match and a second Transfer-Encoding header is emitted. Duplicate Transfer-Encoding headers are a request-smuggling vector when a proxy and an origin server disagree on which one to honour. Compare against the normalised key set."
+        }
+      ],
+      "source_url": "https://github.com/urllib3/urllib3/commit/0175d41c017f766b2c97597ecd64c39a6da09c79"
+    },
+    {
+      "id": "werkzeug_log_control_chars",
+      "repo": "pallets/werkzeug",
+      "commit": "e5a3aff363eab792e93ce329c0325bef2e8c5b56",
+      "direction": "revert",
+      "path": "src/werkzeug/serving.py",
+      "upstream_subject": "escape ASCII control characters in request log",
+      "expected_comments": [
+        {
+          "file": "src/werkzeug/serving.py",
+          "line": 436,
+          "category": "security",
+          "severity": "medium",
+          "description": "The request line is written to the log without escaping control characters. A request path containing CR, LF, or terminal escape sequences can forge additional log lines or drive a terminal that renders the log, which is log injection."
+        }
+      ],
+      "source_url": "https://github.com/pallets/werkzeug/commit/e5a3aff363eab792e93ce329c0325bef2e8c5b56"
+    },
+    {
+      "id": "urllib3_socket_leak_on_connect_failure",
+      "repo": "urllib3/urllib3",
+      "commit": "622aa69a1f65459232cadf7ff09f9a847d4c89b4",
+      "direction": "revert",
+      "path": "src/urllib3/connection.py",
+      "expected_comments": [
+        {
+          "file": "src/urllib3/connection.py",
+          "line": 450,
+          "category": "bug",
+          "severity": "medium",
+          "description": "The newly created socket is held only in a local until after the tunnel is established. If _connect_tls_proxy raises, self.sock is never assigned and the socket has no remaining reference that the connection's own close path can reach, so the file descriptor leaks for every failed proxy handshake. Assign self.sock as soon as the socket exists."
+        }
+      ],
+      "source_url": "https://github.com/urllib3/urllib3/commit/622aa69a1f65459232cadf7ff09f9a847d4c89b4",
+      "upstream_subject": "Avoid socket leak if HTTPSConnection.connect() fails"
+    },
+    {
+      "id": "urllib3_poolmanager_mutates_shared_headers",
+      "repo": "urllib3/urllib3",
+      "commit": "a04cb71b79c0b7d41f89ec89eab559abc6ca9282",
+      "direction": "revert",
+      "path": "src/urllib3/poolmanager.py",
+      "upstream_subject": "Fix remove_headers_on_redirect feature modifying passed-in headers in-place (#2272)",
+      "expected_comments": [
+        {
+          "file": "src/urllib3/poolmanager.py",
+          "line": 418,
+          "category": "bug",
+          "severity": "high",
+          "description": "The pool manager's own headers dict is handed to the request without copying, and the redirect path below then pops entries from that same dict in place. One cross-host redirect therefore strips those headers from the PoolManager permanently, so every later request from this manager is missing them."
+        }
+      ],
+      "source_url": "https://github.com/urllib3/urllib3/commit/a04cb71b79c0b7d41f89ec89eab559abc6ca9282"
+    },
+    {
+      "id": "starlette_fileresponse_header_mutation",
+      "repo": "encode/starlette",
+      "commit": "3bddf51c71e0940d1e9bfbae9d952df8389cb80b",
+      "direction": "revert",
+      "path": "starlette/responses.py",
+      "upstream_subject": "Avoid mutating `FileResponse` headers on range requests (#3144)",
+      "expected_comments": [
+        {
+          "file": "starlette/responses.py",
+          "line": 401,
+          "category": "bug",
+          "severity": "medium",
+          "description": "Range handling writes content-range and content-length onto the response's own headers instead of a per-range copy. The FileResponse object outlives a single range, so these values persist and a subsequent request served by the same response reports the previous range's bounds."
+        }
+      ],
+      "source_url": "https://github.com/encode/starlette/commit/3bddf51c71e0940d1e9bfbae9d952df8389cb80b"
+    },
+    {
+      "id": "starlette_multipart_finalize_outside_try",
+      "repo": "encode/starlette",
+      "commit": "c2e28786d1e73da045fa84e622f65c314a7171c1",
+      "direction": "revert",
+      "path": "starlette/formparsers.py",
+      "expected_comments": [
+        {
+          "file": "starlette/formparsers.py",
+          "line": 275,
+          "category": "bug",
+          "severity": "medium",
+          "description": "parser.finalize() now runs after the try/except rather than inside it. finalize is exactly where a truncated or malformed multipart body surfaces, so the exception it raises escapes unconverted and the cleanup that closes already-opened upload files never runs, leaking file handles on malformed input."
+        }
+      ],
+      "source_url": "https://github.com/encode/starlette/commit/c2e28786d1e73da045fa84e622f65c314a7171c1",
+      "upstream_subject": "Move parser.finalize() inside try/except in MultiPartParser.parse() (#3153)"
+    },
+    {
+      "id": "axios_loose_equality_absolute_urls",
+      "repo": "axios/axios",
+      "commit": "f53ebf21989164a1f41b85f012bc545c17df7f16",
+      "direction": "revert",
+      "path": "lib/core/buildFullPath.js",
+      "upstream_subject": "fix(core): use strict equality in buildFullPath check (#7252)",
+      "expected_comments": [
+        {
+          "file": "lib/core/buildFullPath.js",
+          "line": 18,
+          "category": "bug",
+          "severity": "medium",
+          "description": "allowAbsoluteUrls is compared with loose equality, so 0, empty string, null and undefined all satisfy the check. A caller who leaves the option unset gets the branch intended for an explicit false, and an absolute request URL is silently rewritten against baseURL."
+        }
+      ],
+      "source_url": "https://github.com/axios/axios/commit/f53ebf21989164a1f41b85f012bc545c17df7f16"
+    },
+    {
+      "id": "express_header_casing_lost",
+      "repo": "expressjs/express",
+      "commit": "1536a2196e695523f991a5dab2d99d3702bd6007",
+      "direction": "revert",
+      "path": "lib/response.js",
+      "upstream_subject": "preserve casing of headers in res.header and res.set",
+      "expected_comments": [
+        {
+          "file": "lib/response.js",
+          "line": 522,
+          "category": "bug",
+          "severity": "low",
+          "description": "field is reassigned to its lowercased form so it can be compared against 'content-type', and the lowercased name is what gets sent. The comparison does need normalising, but normalise into a separate local so the header is emitted with the casing the caller chose."
+        }
+      ],
+      "source_url": "https://github.com/expressjs/express/commit/1536a2196e695523f991a5dab2d99d3702bd6007"
+    },
+    {
+      "id": "werkzeug_header_value_whitespace",
+      "repo": "pallets/werkzeug",
+      "commit": "d3e0e015bc569fb9df1c7293726780b507ca3370",
+      "direction": "revert",
+      "path": "src/werkzeug/_internal.py",
+      "upstream_subject": "Strip leading/trailing whitespace from header values before checking type",
+      "expected_comments": [
+        {
+          "file": "src/werkzeug/_internal.py",
+          "line": 325,
+          "category": "bug",
+          "severity": "medium",
+          "description": "The value is matched against the strict pattern without stripping surrounding whitespace first. Optional whitespace around a header value is permitted by HTTP, so a well-formed header such as 'Content-Length: 42 ' now raises ValueError and the request is rejected."
+        }
+      ],
+      "source_url": "https://github.com/pallets/werkzeug/commit/d3e0e015bc569fb9df1c7293726780b507ca3370"
+    },
+    {
+      "id": "werkzeug_cookie_regex_backtracking",
+      "repo": "pallets/werkzeug",
+      "commit": "89e6975ad98654dc5e5f3c8f53a50739dd6dfd03",
+      "direction": "revert",
+      "path": "src/werkzeug/http.py",
+      "upstream_subject": "improve `parse_cookie` performance",
+      "expected_comments": [
+        {
+          "file": "src/werkzeug/http.py",
+          "line": 1271,
+          "category": "performance",
+          "severity": "high",
+          "description": "The possessive quantifiers in the cookie pattern have been replaced with ordinary greedy ones. The alternation and the optional value group can then backtrack against each other, so a crafted Cookie header of modest length can drive this match into quadratic or worse time on a request-path code path."
+        }
+      ],
+      "source_url": "https://github.com/pallets/werkzeug/commit/89e6975ad98654dc5e5f3c8f53a50739dd6dfd03"
+    },
+    {
+      "id": "starlette_form_field_quadratic_concat",
+      "repo": "encode/starlette",
+      "commit": "789b9269fd3f3d6ab28781624f151e44432463cd",
+      "direction": "revert",
+      "path": "starlette/formparsers.py",
+      "upstream_subject": "Use `bytearray` for field accumulation in `FormParser` (#3179)",
+      "expected_comments": [
+        {
+          "file": "starlette/formparsers.py",
+          "line": 114,
+          "category": "performance",
+          "severity": "medium",
+          "description": "Field data is accumulated with += on an immutable bytes object, so every chunk copies everything received so far. Parsing one large form field becomes quadratic in its size. Accumulate into a bytearray and decode once at the end."
+        }
+      ],
+      "source_url": "https://github.com/encode/starlette/commit/789b9269fd3f3d6ab28781624f151e44432463cd"
+    },
+    {
+      "id": "requests_unconditional_super_len",
+      "repo": "psf/requests",
+      "commit": "71a05cf28985da6bb56ee27b91d7cd005ce8da9d",
+      "direction": "revert",
+      "path": "requests/models.py",
+      "upstream_subject": "Avoid an unnecessary computation of the length of data for non-stream requests (which determines content-length based upon body content).",
+      "expected_comments": [
+        {
+          "file": "requests/models.py",
+          "line": 476,
+          "category": "performance",
+          "severity": "low",
+          "description": "super_len(data) is computed for every request, but the result is only used on the streaming branch. For non-stream bodies this walks the object to measure something that is then discarded. Move the computation inside the branch that consumes it."
+        }
+      ],
+      "source_url": "https://github.com/psf/requests/commit/71a05cf28985da6bb56ee27b91d7cd005ce8da9d"
+    },
+    {
+      "id": "flask_redundant_error_handler_lookup",
+      "repo": "pallets/flask",
+      "commit": "491ea32803cb05fb8fc4dfb81ec6c96f94529eb0",
+      "direction": "revert",
+      "path": "src/flask/app.py",
+      "upstream_subject": "Optimize loop in Flask._find_error_handler()",
+      "expected_comments": [
+        {
+          "file": "src/flask/app.py",
+          "line": 1279,
+          "category": "performance",
+          "severity": "low",
+          "description": "When code is None the loop iterates over [None, None], so the entire blueprint lookup underneath runs twice with identical arguments on every unhandled exception. Build the candidate list conditionally."
+        }
+      ],
+      "source_url": "https://github.com/pallets/flask/commit/491ea32803cb05fb8fc4dfb81ec6c96f94529eb0"
+    },
+    {
+      "id": "werkzeug_multipart_buffer_retention",
+      "repo": "pallets/werkzeug",
+      "commit": "f2300208d5e2a5076cbbb4c2aad71096fd040ef9",
+      "direction": "revert",
+      "path": "src/werkzeug/sansio/multipart.py",
+      "upstream_subject": "Fix: slow multipart parsing for huge files with few CR/LF characters",
+      "expected_comments": [
+        {
+          "file": "src/werkzeug/sansio/multipart.py",
+          "line": 254,
+          "category": "performance",
+          "severity": "medium",
+          "description": "Two regressions on the upload hot path: the boundary bytes are rebuilt on every call instead of once, and the guard that releases the whole pending buffer when no partial boundary can possibly be present is gone. Without that guard, data past the last newline is retained and rescanned on each chunk, making an upload with few line breaks quadratic in its size."
+        }
+      ],
+      "source_url": "https://github.com/pallets/werkzeug/commit/f2300208d5e2a5076cbbb4c2aad71096fd040ef9"
+    },
+    {
+      "id": "clean_flask_typing",
+      "repo": "pallets/flask",
+      "commit": "d086db856be187255b8ec61ef409357393020f32",
+      "direction": "forward",
+      "path": "src/flask/sansio/app.py",
+      "is_clean": true,
+      "source_url": "https://github.com/pallets/flask/commit/d086db856be187255b8ec61ef409357393020f32",
+      "upstream_subject": "fix typing"
+    },
+    {
+      "id": "clean_flask_docs_ref",
+      "repo": "pallets/flask",
+      "commit": "d73fa1cdcbd8b1465c151db8924ba58b1dd14e35",
+      "direction": "forward",
+      "path": "src/flask/app.py",
+      "is_clean": true,
+      "source_url": "https://github.com/pallets/flask/commit/d73fa1cdcbd8b1465c151db8924ba58b1dd14e35",
+      "upstream_subject": "fix docs ref"
+    },
+    {
+      "id": "clean_flask_docstring",
+      "repo": "pallets/flask",
+      "commit": "746455d1038fd5479f396cbf2d19b48edfeb8290",
+      "direction": "forward",
+      "path": "src/flask/config.py",
+      "is_clean": true,
+      "source_url": "https://github.com/pallets/flask/commit/746455d1038fd5479f396cbf2d19b48edfeb8290",
+      "upstream_subject": "Fix misrendered docstring"
+    },
+    {
+      "id": "clean_requests_verify_doc",
+      "repo": "psf/requests",
+      "commit": "3f07f990ac74f1e1691ba17ef8c14007f05846ab",
+      "direction": "forward",
+      "path": "src/requests/adapters.py",
+      "is_clean": true,
+      "source_url": "https://github.com/psf/requests/commit/3f07f990ac74f1e1691ba17ef8c14007f05846ab",
+      "upstream_subject": "Fix typo in documentation for verify"
+    },
+    {
+      "id": "clean_requests_api_typo",
+      "repo": "psf/requests",
+      "commit": "22db55a8896b69e53d0a3cc2764c27b832c81478",
+      "direction": "forward",
+      "path": "requests/api.py",
+      "is_clean": true,
+      "source_url": "https://github.com/psf/requests/commit/22db55a8896b69e53d0a3cc2764c27b832c81478",
+      "upstream_subject": "Fix doc typo (#6467)"
+    },
+    {
+      "id": "clean_requests_grammar",
+      "repo": "psf/requests",
+      "commit": "79f2ec3acc4e24fef6e6ce31ad7b1d4e2f77be31",
+      "direction": "forward",
+      "path": "requests/utils.py",
+      "is_clean": true,
+      "source_url": "https://github.com/psf/requests/commit/79f2ec3acc4e24fef6e6ce31ad7b1d4e2f77be31",
+      "upstream_subject": "Grammar fix (#6133)"
+    },
+    {
+      "id": "clean_express_jsdoc_utils",
+      "repo": "expressjs/express",
+      "commit": "bf4c3ee00f3b95a329fc1dd4dd0cd17c74178121",
+      "direction": "forward",
+      "path": "lib/utils.js",
+      "is_clean": true,
+      "source_url": "https://github.com/expressjs/express/commit/bf4c3ee00f3b95a329fc1dd4dd0cd17c74178121",
+      "upstream_subject": "docs: fix incomplete JSDoc comment"
+    },
+    {
+      "id": "clean_express_jsdoc_response",
+      "repo": "expressjs/express",
+      "commit": "d0e166c3c6eaf80871b7f38839ea90e048452844",
+      "direction": "forward",
+      "path": "lib/response.js",
+      "is_clean": true,
+      "source_url": "https://github.com/expressjs/express/commit/d0e166c3c6eaf80871b7f38839ea90e048452844",
+      "upstream_subject": "docs: fix typo in private api jsdoc"
+    },
+    {
+      "id": "clean_express_jsdoc_app",
+      "repo": "expressjs/express",
+      "commit": "fa272edf843a31aa242390d46935437451707d54",
+      "direction": "forward",
+      "path": "lib/application.js",
+      "is_clean": true,
+      "source_url": "https://github.com/expressjs/express/commit/fa272edf843a31aa242390d46935437451707d54",
+      "upstream_subject": "docs: fix typo in jsdoc comment"
+    },
+    {
+      "id": "clean_express_semicolon",
+      "repo": "expressjs/express",
+      "commit": "94377f681d66efff100aa2a9086398b0df5688f8",
+      "direction": "forward",
+      "path": "lib/request.js",
+      "is_clean": true,
+      "source_url": "https://github.com/expressjs/express/commit/94377f681d66efff100aa2a9086398b0df5688f8",
+      "upstream_subject": "lint: remove unnecessary semicolon"
+    },
+    {
+      "id": "clean_fastapi_oauth2_typo",
+      "repo": "tiangolo/fastapi",
+      "commit": "fa3588c38c7473aca7536b12d686102de4b0f407",
+      "direction": "forward",
+      "path": "fastapi/security/oauth2.py",
+      "is_clean": true,
+      "source_url": "https://github.com/tiangolo/fastapi/commit/fa3588c38c7473aca7536b12d686102de4b0f407",
+      "upstream_subject": "\u270f\ufe0f Fix typo for `client_secret` in OAuth2 form docstrings (#14946)"
+    },
+    {
+      "id": "clean_fastapi_sse_docstring",
+      "repo": "tiangolo/fastapi",
+      "commit": "12242c4fba71231440ed55ccb5bd10c3350c8465",
+      "direction": "forward",
+      "path": "fastapi/sse.py",
+      "is_clean": true,
+      "source_url": "https://github.com/tiangolo/fastapi/commit/12242c4fba71231440ed55ccb5bd10c3350c8465",
+      "upstream_subject": "\ud83d\udcdd Fix `format_sse_event` docstring rendering of `\\n\\n` terminator (#15613)"
+    },
+    {
+      "id": "clean_fastapi_param_docstrings",
+      "repo": "tiangolo/fastapi",
+      "commit": "8b0090c39bed382435dd7a13b60966729ddc5dfc",
+      "direction": "forward",
+      "path": "fastapi/param_functions.py",
+      "is_clean": true,
+      "source_url": "https://github.com/tiangolo/fastapi/commit/8b0090c39bed382435dd7a13b60966729ddc5dfc",
+      "upstream_subject": "\ud83d\udcdd Fix doctrings for `max_digits` and `decimal_places` (#14944)"
+    },
+    {
+      "id": "clean_axios_buildurl_comment",
+      "repo": "axios/axios",
+      "commit": "042e7763356f92a0459477839aea0bbc3c475908",
+      "direction": "forward",
+      "path": "lib/helpers/buildURL.js",
+      "is_clean": true,
+      "source_url": "https://github.com/axios/axios/commit/042e7763356f92a0459477839aea0bbc3c475908",
+      "upstream_subject": "docs(buildURL): fix outdated encode() comment (#7478)"
+    },
+    {
+      "id": "clean_urllib3_response_typos",
+      "repo": "urllib3/urllib3",
+      "commit": "6d022020b41ffbd184f644f0fa645b85c159b50b",
+      "direction": "forward",
+      "path": "src/urllib3/response.py",
+      "is_clean": true,
+      "source_url": "https://github.com/urllib3/urllib3/commit/6d022020b41ffbd184f644f0fa645b85c159b50b",
+      "upstream_subject": "Fix typos in HTTPResponse.getheaders() warnings"
+    },
+    {
+      "id": "clean_urllib3_headerdict_doc",
+      "repo": "urllib3/urllib3",
+      "commit": "257a7dfa161cad030f5cba99b24fca7672af1881",
+      "direction": "forward",
+      "path": "src/urllib3/_collections.py",
+      "is_clean": true,
+      "source_url": "https://github.com/urllib3/urllib3/commit/257a7dfa161cad030f5cba99b24fca7672af1881",
+      "upstream_subject": "Correct the HTTPHeaderDict.add combine example (#5329)"
+    },
+    {
+      "id": "clean_urllib3_field_type_alias",
+      "repo": "urllib3/urllib3",
+      "commit": "c566cae032e9fb224bf31e21d237c33730945811",
+      "direction": "forward",
+      "path": "src/urllib3/fields.py",
+      "is_clean": true,
+      "source_url": "https://github.com/urllib3/urllib3/commit/c566cae032e9fb224bf31e21d237c33730945811",
+      "upstream_subject": "Use `_TYPE_FIELD_VALUE`  in `urllib3.fields.format_header_param_rfc2231` for consistency (#2697)"
+    },
+    {
+      "id": "clean_urllib3_remove_elif",
+      "repo": "urllib3/urllib3",
+      "commit": "64401ba6940ab80ecb93c6012cf3a6d7204e1f2a",
+      "direction": "forward",
+      "path": "src/urllib3/util/util.py",
+      "is_clean": true,
+      "source_url": "https://github.com/urllib3/urllib3/commit/64401ba6940ab80ecb93c6012cf3a6d7204e1f2a",
+      "upstream_subject": "Remove unnecessary elif blocks"
+    },
+    {
+      "id": "clean_starlette_parens",
+      "repo": "encode/starlette",
+      "commit": "89ab6756a2c2183be52748e0fee8e706af4cdc40",
+      "direction": "forward",
+      "path": "starlette/staticfiles.py",
+      "is_clean": true,
+      "source_url": "https://github.com/encode/starlette/commit/89ab6756a2c2183be52748e0fee8e706af4cdc40",
+      "upstream_subject": "Removed redundant parantheses as returning with comma will return tuple (#1171)"
+    }
+  ]
+}

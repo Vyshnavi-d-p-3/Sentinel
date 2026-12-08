@@ -1,0 +1,24 @@
+{
+  "pr_id": "clean_express_semicolon",
+  "repo": "expressjs/express",
+  "pr_number": 0,
+  "pr_title": "lint: remove unnecessary semicolon",
+  "is_clean": true,
+  "diff": "diff --git a/lib/request.js b/lib/request.js\nindex 557d050f..513c9bf3 100644\n--- a/lib/request.js\n+++ b/lib/request.js\n@@ -499,4 +499,4 @@ function defineGetter(obj, name, getter) {\n     enumerable: true,\n     get: getter\n   });\n-};\n+}\n",
+  "expected_comments": [],
+  "expected_no_comments": [],
+  "context_files": {
+    "lib/request.js": [
+      "# lib/request.js (module header, lines 1-40)\n/*!\n * express\n * Copyright(c) 2009-2013 TJ Holowaychuk\n * Copyright(c) 2013 Roman Shtylman\n * Copyright(c) 2014-2015 Douglas Christopher Wilson\n * MIT Licensed\n */\n\n'use strict';\n\n/**\n * Module dependencies.\n * @private\n */\n\nvar accepts = require('accepts');\nvar deprecate = require('depd')('express');\nvar isIP = require('net').isIP;\nvar typeis = require('type-is');\nvar http = require('http');\nvar fresh = require('fresh');\nvar parseRange = require('range-parser');\nvar parse = require('parseurl');\nvar proxyaddr = require('proxy-addr');\n\n/**\n * Request prototype.\n */\n\nvar req = exports = module.exports = {\n  __proto__: http.IncomingMessage.prototype\n};\n\n/**\n * Return request header.\n *\n * The `Referrer` header field is special-cased,\n * both `Referrer` and `Referer` are interchangeable.\n *\n * Examples:",
+      "# lib/request.js (lines 439-497)\n/**\n * Check if the request is fresh, aka\n * Last-Modified and/or the ETag\n * still match.\n *\n * @return {Boolean}\n * @public\n */\n\ndefineGetter(req, 'fresh', function(){\n  var method = this.method;\n  var s = this.res.statusCode;\n\n  // GET or HEAD for weak freshness validation only\n  if ('GET' !== method && 'HEAD' !== method) return false;\n\n  // 2xx or 304 as per rfc2616 14.26\n  if ((s >= 200 && s < 300) || 304 === s) {\n    return fresh(this.headers, (this.res._headers || {}));\n  }\n\n  return false;\n});\n\n/**\n * Check if the request is stale, aka\n * \"Last-Modified\" and / or the \"ETag\" for the\n * resource has changed.\n *\n * @return {Boolean}\n * @public\n */\n\ndefineGetter(req, 'stale', function stale(){\n  return !this.fresh;\n});\n\n/**\n * Check if the request was an _XMLHttpRequest_.\n *\n * @return {Boolean}\n * @public\n */\n\ndefineGetter(req, 'xhr', function xhr(){\n  var val = this.get('X-Requested-With') || '';\n  return val.toLowerCase() === 'xmlhttprequest';\n});\n\n/**\n * Helper function for creating a getter on an object.\n *\n * @param {Object} obj\n * @param {String} name\n * @param {Function} getter\n * @private\n */\nfunction defineGetter(obj, name, getter) {\n  Object.defineProperty(obj, name, {"
+    ]
+  },
+  "provenance": {
+    "source_repo": "expressjs/express",
+    "source_commit": "94377f681d66efff100aa2a9086398b0df5688f8",
+    "source_url": "https://github.com/expressjs/express/commit/94377f681d66efff100aa2a9086398b0df5688f8",
+    "direction": "forward",
+    "upstream_subject": "lint: remove unnecessary semicolon",
+    "label_basis": "Real upstream commit that does not change behaviour; no comment expected."
+  }
+}

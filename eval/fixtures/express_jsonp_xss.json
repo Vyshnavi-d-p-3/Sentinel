@@ -1,0 +1,32 @@
+{
+  "pr_id": "express_jsonp_xss",
+  "repo": "expressjs/express",
+  "pr_number": 0,
+  "pr_title": "Revert: fix jsonp whitespace escape. Closes #1132",
+  "is_clean": false,
+  "diff": "diff --git a/lib/response.js b/lib/response.js\nindex 89bc4f01..b9dd14d3 100644\n--- a/lib/response.js\n+++ b/lib/response.js\n@@ -223,9 +223,7 @@ res.jsonp = function(obj){\n   var app = this.app;\n   var replacer = app.get('json replacer');\n   var spaces = app.get('json spaces');\n-  var body = JSON.stringify(obj, replacer, spaces)\n-    .replace(/\\u2028/g, '\\\\u2028')\n-    .replace(/\\u2029/g, '\\\\u2029');\n+  var body = JSON.stringify(obj, replacer, spaces);\n   var callback = this.req.query[app.get('jsonp callback name')];\n \n   // content-type\n",
+  "expected_comments": [
+    {
+      "file": "lib/response.js",
+      "line": 226,
+      "category": "security",
+      "severity": "high",
+      "description": "The JSONP body is JSON.stringify output with no escaping of U+2028 and U+2029. Those characters are valid in JSON strings but are line terminators in JavaScript, so attacker-controlled data can break out of the string literal in the callback wrapper and execute script."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "lib/response.js": [
+      "# lib/response.js (module header, lines 1-40)\n/**\n * Module dependencies.\n */\n\nvar http = require('http')\n  , path = require('path')\n  , connect = require('connect')\n  , utils = connect.utils\n  , sign = require('cookie-signature').sign\n  , normalizeType = require('./utils').normalizeType\n  , normalizeTypes = require('./utils').normalizeTypes\n  , etag = require('./utils').etag\n  , statusCodes = http.STATUS_CODES\n  , cookie = require('cookie')\n  , send = require('send')\n  , mime = connect.mime\n  , basename = path.basename\n  , extname = path.extname\n  , join = path.join;\n\n/**\n * Response prototype.\n */\n\nvar res = module.exports = {\n  __proto__: http.ServerResponse.prototype\n};\n\n/**\n * Set status `code`.\n *\n * @param {Number} code\n * @return {ServerResponse}\n * @api public\n */\n\nres.status = function(code){\n  this.statusCode = code;\n  return this;\n};",
+      "# lib/response.js (lines 163-221)\n* @param {Mixed} obj or status\n * @param {Mixed} obj\n * @return {ServerResponse}\n * @api public\n */\n\nres.json = function(obj){\n  // allow status / body\n  if (2 == arguments.length) {\n    // res.json(body, status) backwards compat\n    if ('number' == typeof arguments[1]) {\n      this.statusCode = arguments[1];\n    } else {\n      this.statusCode = obj;\n      obj = arguments[1];\n    }\n  }\n\n  // settings\n  var app = this.app;\n  var replacer = app.get('json replacer');\n  var spaces = app.get('json spaces');\n  var body = JSON.stringify(obj, replacer, spaces);\n\n  // content-type\n  this.charset = this.charset || 'utf-8';\n  this.get('Content-Type') || this.set('Content-Type', 'application/json');\n  \n  return this.send(body);\n};\n\n/**\n * Send JSON response with JSONP callback support.\n *\n * Examples:\n *\n *     res.jsonp(null);\n *     res.jsonp({ user: 'tj' });\n *     res.jsonp(500, 'oh noes!');\n *     res.jsonp(404, 'I dont have that');\n *\n * @param {Mixed} obj or status\n * @param {Mixed} obj\n * @return {ServerResponse}\n * @api public\n */\n\nres.jsonp = function(obj){\n  // allow status / body\n  if (2 == arguments.length) {\n    // res.json(body, status) backwards compat\n    if ('number' == typeof arguments[1]) {\n      this.statusCode = arguments[1];\n    } else {\n      this.statusCode = obj;\n      obj = arguments[1];\n    }\n  }"
+    ]
+  },
+  "provenance": {
+    "source_repo": "expressjs/express",
+    "source_commit": "64a234958a9704bb68793fbed30b2d2a00a4285a",
+    "source_url": "https://github.com/expressjs/express/commit/64a234958a9704bb68793fbed30b2d2a00a4285a",
+    "direction": "revert",
+    "upstream_subject": "fix jsonp whitespace escape. Closes #1132",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

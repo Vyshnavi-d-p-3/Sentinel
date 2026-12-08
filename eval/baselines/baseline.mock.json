@@ -1,0 +1,192 @@
+{
+  "strict": {
+    "overall": {
+      "precision": 0.14634146341463414,
+      "recall": 0.2727272727272727,
+      "f1": 0.19047619047619044
+    },
+    "per_category": {
+      "security": {
+        "precision": 0.42857142857142855,
+        "recall": 0.3,
+        "f1": 0.3529411764705882,
+        "true_positives": 3,
+        "false_positives": 4,
+        "false_negatives": 7
+      },
+      "bug": {
+        "precision": 0.07692307692307693,
+        "recall": 0.14285714285714285,
+        "f1": 0.1,
+        "true_positives": 1,
+        "false_positives": 12,
+        "false_negatives": 6
+      },
+      "performance": {
+        "precision": 0.25,
+        "recall": 0.4,
+        "f1": 0.3076923076923077,
+        "true_positives": 2,
+        "false_positives": 6,
+        "false_negatives": 3
+      },
+      "style": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "true_positives": 0,
+        "false_positives": 7,
+        "false_negatives": 0
+      },
+      "suggestion": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "true_positives": 0,
+        "false_positives": 6,
+        "false_negatives": 0
+      }
+    },
+    "total_prs": 41
+  },
+  "soft": {
+    "overall": {
+      "precision": 0.1951219512195122,
+      "recall": 0.36363636363636365,
+      "f1": 0.25396825396825395
+    },
+    "per_category": {
+      "security": {
+        "precision": 0.42857142857142855,
+        "recall": 0.3,
+        "f1": 0.3529411764705882,
+        "true_positives": 3,
+        "false_positives": 4,
+        "false_negatives": 7
+      },
+      "bug": {
+        "precision": 0.15384615384615385,
+        "recall": 0.2857142857142857,
+        "f1": 0.2,
+        "true_positives": 2,
+        "false_positives": 11,
+        "false_negatives": 5
+      },
+      "performance": {
+        "precision": 0.375,
+        "recall": 0.6,
+        "f1": 0.4615384615384615,
+        "true_positives": 3,
+        "false_positives": 5,
+        "false_negatives": 2
+      },
+      "style": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "true_positives": 0,
+        "false_positives": 7,
+        "false_negatives": 0
+      },
+      "suggestion": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "true_positives": 0,
+        "false_positives": 6,
+        "false_negatives": 0
+      }
+    },
+    "total_prs": 41
+  },
+  "clean_pr": {
+    "total_clean_prs": 19,
+    "clean_prs_with_any_comment": 19,
+    "total_false_positive_comments": 19,
+    "clean_pr_fp_rate": 1.0
+  },
+  "confidence_calibration": [
+    {
+      "bucket_lo": 0.0,
+      "bucket_hi": 0.1,
+      "total": 0,
+      "true_positives": 0,
+      "accuracy": 0.0
+    },
+    {
+      "bucket_lo": 0.1,
+      "bucket_hi": 0.2,
+      "total": 0,
+      "true_positives": 0,
+      "accuracy": 0.0
+    },
+    {
+      "bucket_lo": 0.2,
+      "bucket_hi": 0.3,
+      "total": 0,
+      "true_positives": 0,
+      "accuracy": 0.0
+    },
+    {
+      "bucket_lo": 0.3,
+      "bucket_hi": 0.4,
+      "total": 41,
+      "true_positives": 6,
+      "accuracy": 0.14634146341463414
+    },
+    {
+      "bucket_lo": 0.4,
+      "bucket_hi": 0.5,
+      "total": 0,
+      "true_positives": 0,
+      "accuracy": 0.0
+    },
+    {
+      "bucket_lo": 0.5,
+      "bucket_hi": 0.6,
+      "total": 0,
+      "true_positives": 0,
+      "accuracy": 0.0
+    },
+    {
+      "bucket_lo": 0.6,
+      "bucket_hi": 0.7,
+      "total": 0,
+      "true_positives": 0,
+      "accuracy": 0.0
+    },
+    {
+      "bucket_lo": 0.7,
+      "bucket_hi": 0.8,
+      "total": 0,
+      "true_positives": 0,
+      "accuracy": 0.0
+    },
+    {
+      "bucket_lo": 0.8,
+      "bucket_hi": 0.9,
+      "total": 0,
+      "true_positives": 0,
+      "accuracy": 0.0
+    },
+    {
+      "bucket_lo": 0.9,
+      "bucket_hi": 1.0,
+      "total": 0,
+      "true_positives": 0,
+      "accuracy": 0.0
+    }
+  ],
+  "total_prs": 41,
+  "_meta": {
+    "description": "Deterministic mock-LLM baseline. This is a PLUMBING guard, not a quality measurement: the mock gateway emits one fixed comment per reviewed file, so these numbers describe the stub, not Sentinel's review quality. A drop here means the pipeline changed shape. Real quality lives in baseline.json.",
+    "dataset_version": "fixtures-v1",
+    "fixture_count": 41,
+    "mock_mode": true,
+    "model": "mock",
+    "line_tolerance": 5,
+    "min_support": 5,
+    "token_counts_estimated": true,
+    "git_commit_sha": null
+  }
+}

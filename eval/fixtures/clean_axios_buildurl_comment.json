@@ -1,0 +1,23 @@
+{
+  "pr_id": "clean_axios_buildurl_comment",
+  "repo": "axios/axios",
+  "pr_number": 0,
+  "pr_title": "docs(buildURL): fix outdated encode() comment (#7478)",
+  "is_clean": true,
+  "diff": "diff --git a/lib/helpers/buildURL.js b/lib/helpers/buildURL.js\nindex f10e26c6..d6745da5 100644\n--- a/lib/helpers/buildURL.js\n+++ b/lib/helpers/buildURL.js\n@@ -4,8 +4,8 @@ import utils from '../utils.js';\n import AxiosURLSearchParams from '../helpers/AxiosURLSearchParams.js';\n \n /**\n- * It replaces all instances of the characters `:`, `$`, `,`, `+`, `[`, and `]` with their\n- * URI encoded counterparts\n+ * It replaces URL-encoded forms of `:`, `$`, `,`, and spaces with\n+ * their plain counterparts (`:`, `$`, `,`, `+`).\n  *\n  * @param {string} val The value to be encoded.\n  *\n",
+  "expected_comments": [],
+  "expected_no_comments": [],
+  "context_files": {
+    "lib/helpers/buildURL.js": [
+      "# lib/helpers/buildURL.js (module header, lines 1-40)\n'use strict';\n\nimport utils from '../utils.js';\nimport AxiosURLSearchParams from '../helpers/AxiosURLSearchParams.js';\n\n/**\n * It replaces URL-encoded forms of `:`, `$`, `,`, and spaces with\n * their plain counterparts (`:`, `$`, `,`, `+`).\n *\n * @param {string} val The value to be encoded.\n *\n * @returns {string} The encoded value.\n */\nfunction encode(val) {\n  return encodeURIComponent(val)\n    .replace(/%3A/gi, ':')\n    .replace(/%24/g, '$')\n    .replace(/%2C/gi, ',')\n    .replace(/%20/g, '+');\n}\n\n/**\n * Build a URL by appending params to the end\n *\n * @param {string} url The base of the url (e.g., http://www.google.com)\n * @param {object} [params] The params to be appended\n * @param {?(object|Function)} options\n *\n * @returns {string} The formatted url\n */\nexport default function buildURL(url, params, options) {\n  if (!params) {\n    return url;\n  }\n\n  const _encode = (options && options.encode) || encode;\n\n  const _options = utils.isFunction(options)\n    ? {\n        serialize: options,"
+    ]
+  },
+  "provenance": {
+    "source_repo": "axios/axios",
+    "source_commit": "042e7763356f92a0459477839aea0bbc3c475908",
+    "source_url": "https://github.com/axios/axios/commit/042e7763356f92a0459477839aea0bbc3c475908",
+    "direction": "forward",
+    "upstream_subject": "docs(buildURL): fix outdated encode() comment (#7478)",
+    "label_basis": "Real upstream commit that does not change behaviour; no comment expected."
+  }
+}

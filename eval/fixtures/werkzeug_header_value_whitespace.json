@@ -1,0 +1,32 @@
+{
+  "pr_id": "werkzeug_header_value_whitespace",
+  "repo": "pallets/werkzeug",
+  "pr_number": 0,
+  "pr_title": "Revert: Strip leading/trailing whitespace from header values before checking type",
+  "is_clean": false,
+  "diff": "diff --git a/src/werkzeug/_internal.py b/src/werkzeug/_internal.py\nindex 203ccf15..4981f811 100644\n--- a/src/werkzeug/_internal.py\n+++ b/src/werkzeug/_internal.py\n@@ -321,10 +321,7 @@ def _plain_int(value: str) -> int:\n \n     This disallows ``+``, ``_``, and non-ASCII digits, which are accepted by ``int`` but\n     are not allowed in HTTP header values.\n-\n-    Any leading or trailing whitespace is stripped\n     \"\"\"\n-    value = value.strip()\n     if _plain_int_re.fullmatch(value) is None:\n         raise ValueError\n \n@@ -337,10 +334,7 @@ def _plain_float(value: str) -> float:\n \n     This disallows ``+``, ``_``, non-ASCII digits, and ``.123``, which are accepted by\n     ``float`` but are not allowed in HTTP header values.\n-\n-    Any leading or trailing whitespace is stripped\n     \"\"\"\n-    value = value.strip()\n     if _plain_float_re.fullmatch(value) is None:\n         raise ValueError\n \n",
+  "expected_comments": [
+    {
+      "file": "src/werkzeug/_internal.py",
+      "line": 325,
+      "category": "bug",
+      "severity": "medium",
+      "description": "The value is matched against the strict pattern without stripping surrounding whitespace first. Optional whitespace around a header value is permitted by HTTP, so a well-formed header such as 'Content-Length: 42 ' now raises ValueError and the request is rejected."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "src/werkzeug/_internal.py": [
+      "# src/werkzeug/_internal.py (module header, lines 1-40)\nfrom __future__ import annotations\n\nimport logging\nimport operator\nimport re\nimport sys\nimport typing as t\nfrom datetime import datetime\nfrom datetime import timezone\n\nif t.TYPE_CHECKING:\n    from _typeshed.wsgi import WSGIEnvironment\n    from .wrappers.request import Request\n\n_logger: logging.Logger | None = None\n\n\nclass _Missing:\n    def __repr__(self) -> str:\n        return \"no value\"\n\n    def __reduce__(self) -> str:\n        return \"_missing\"\n\n\n_missing = _Missing()\n\n\n@t.overload\ndef _make_encode_wrapper(reference: str) -> t.Callable[[str], str]:\n    ...\n\n\n@t.overload\ndef _make_encode_wrapper(reference: bytes) -> t.Callable[[str], bytes]:\n    ...\n\n\ndef _make_encode_wrapper(reference: t.AnyStr) -> t.Callable[[str], t.AnyStr]:\n    \"\"\"Create a function that will be called with a string argument. If",
+      "# src/werkzeug/_internal.py (lines 261-319)\nvalue = storage[self.name]\n\n        if self.load_func is not None:\n            try:\n                return self.load_func(value)\n            except (ValueError, TypeError):\n                return self.default  # type: ignore\n\n        return value  # type: ignore\n\n    def __set__(self, instance: t.Any, value: _TAccessorValue) -> None:\n        if self.read_only:\n            raise AttributeError(\"read only property\")\n\n        if self.dump_func is not None:\n            self.lookup(instance)[self.name] = self.dump_func(value)\n        else:\n            self.lookup(instance)[self.name] = value\n\n    def __delete__(self, instance: t.Any) -> None:\n        if self.read_only:\n            raise AttributeError(\"read only property\")\n\n        self.lookup(instance).pop(self.name, None)\n\n    def __repr__(self) -> str:\n        return f\"<{type(self).__name__} {self.name}>\"\n\n\ndef _decode_idna(domain: str) -> str:\n    try:\n        data = domain.encode(\"ascii\")\n    except UnicodeEncodeError:\n        # If the domain is not ASCII, it's decoded already.\n        return domain\n\n    try:\n        # Try decoding in one shot.\n        return data.decode(\"idna\")\n    except UnicodeDecodeError:\n        pass\n\n    # Decode each part separately, leaving invalid parts as punycode.\n    parts = []\n\n    for part in data.split(b\".\"):\n        try:\n            parts.append(part.decode(\"idna\"))\n        except UnicodeDecodeError:\n            parts.append(part.decode(\"ascii\"))\n\n    return \".\".join(parts)\n\n\n_plain_int_re = re.compile(r\"-?\\d+\", re.ASCII)\n_plain_float_re = re.compile(r\"-?\\d+\\.\\d+\", re.ASCII)\n\n\ndef _plain_int(value: str) -> int:"
+    ]
+  },
+  "provenance": {
+    "source_repo": "pallets/werkzeug",
+    "source_commit": "d3e0e015bc569fb9df1c7293726780b507ca3370",
+    "source_url": "https://github.com/pallets/werkzeug/commit/d3e0e015bc569fb9df1c7293726780b507ca3370",
+    "direction": "revert",
+    "upstream_subject": "Strip leading/trailing whitespace from header values before checking type",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

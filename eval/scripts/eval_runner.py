@@ -145,6 +145,9 @@ async def _run_one_fixture(orchestrator: Any, fixture: Fixture) -> tuple[list[Ev
         "output_tokens": result.output_tokens,
         "latency_ms": result.latency_ms,
         "pr_quality_score": result.output.pr_quality_score,
+        # True when no provider reported usage and the counts are a heuristic.
+        "tokens_estimated": any(u.tokens_estimated for u in result.step_usages),
+        "steps": len(result.step_usages),
     }
     return comments_from_payload(comments_payload), metadata
 
@@ -275,18 +278,39 @@ async def _persist_run_to_db(dual, *, metadata: list[dict[str, Any]], args: argp
         )
 
 
+def _baseline_model_class(baseline: dict) -> str:
+    meta = baseline.get("_meta", {})
+    if meta.get("mock_mode") is not None:
+        return "mock" if meta["mock_mode"] else "live"
+    model = str(meta.get("model", "")).lower()
+    if model in {"mock", ""} or model == "pending_real_run":
+        return "mock" if model == "mock" else "unknown"
+    return "live"
+
+
 def check_regression(
     current: DualEvalResult,
     baseline_path: Path,
     threshold: float,
     save_if_missing: bool,
+    *,
+    mock_mode: bool,
+    min_support: int,
 ) -> bool:
     """
     Compare current strict per-category F1 against the stored baseline.
 
-    Returns True iff every category's F1 stayed within ``threshold`` of baseline.
-    Writes a fresh baseline (and returns True) if none exists and
-    ``save_if_missing`` is set.
+    Three rules decide whether a comparison is meaningful at all:
+
+    1. A missing baseline is a hard failure unless the caller explicitly opts
+       into writing one. Silently minting a baseline from the current run makes
+       any later gate a comparison against whatever the behaviour happened to be.
+    2. A mock-LLM run is never scored against a real-LLM baseline, or the other
+       way round. The two produce completely different outputs, so comparing
+       them tells you nothing and can only fire falsely.
+    3. A category with fewer than ``min_support`` ground-truth labels is
+       reported but not gated. F1 on one or two labels moves in whole fractions
+       and would make the gate noise rather than signal.
     """
     if not baseline_path.exists():
         if save_if_missing:
@@ -298,30 +322,81 @@ def check_regression(
         return False
 
     baseline = json.loads(baseline_path.read_text())
-    baseline_strict = baseline.get("strict", baseline)  # tolerate either layout
+
+    run_class = "mock" if mock_mode else "live"
+    base_class = _baseline_model_class(baseline)
+    if base_class == "unknown":
+        logger.error(
+            "Baseline %s is a placeholder (model=%s). Run the eval against a real "
+            "provider and commit the result before gating on it.",
+            baseline_path.name,
+            baseline.get("_meta", {}).get("model"),
+        )
+        return False
+    if base_class != run_class:
+        logger.error(
+            "Refusing to gate: this is a %s run but %s was recorded from a %s run. "
+            "Compare like with like.",
+            run_class,
+            baseline_path.name,
+            base_class,
+        )
+        return False
+
+    baseline_strict = baseline.get("strict", baseline)
     baseline_per_cat = baseline_strict.get("per_category", {})
 
     passed = True
     for cat, metrics in current.strict.per_category.items():
+        support = metrics.true_positives + metrics.false_negatives
         baseline_f1 = float(baseline_per_cat.get(cat, {}).get("f1", 0.0))
         delta = baseline_f1 - metrics.f1
+        if support < min_support:
+            logger.info(
+                "%s strict F1=%.3f (baseline=%.3f) — not gated, only %d labeled example(s)",
+                cat,
+                metrics.f1,
+                baseline_f1,
+                support,
+            )
+            continue
         if delta > threshold:
             logger.error(
-                "REGRESSION: %s strict F1 dropped %.3f (baseline=%.3f, current=%.3f)",
+                "REGRESSION: %s strict F1 dropped %.3f (baseline=%.3f, current=%.3f, n=%d)",
                 cat,
                 delta,
                 baseline_f1,
                 metrics.f1,
+                support,
             )
             passed = False
         else:
             logger.info(
-                "%s strict F1=%.3f (baseline=%.3f, delta=%+.3f)",
+                "%s strict F1=%.3f (baseline=%.3f, delta=%+.3f, n=%d)",
                 cat,
                 metrics.f1,
                 baseline_f1,
                 -delta,
+                support,
             )
+
+    base_fp = float(baseline.get("clean_pr", {}).get("clean_pr_fp_rate", 1.0))
+    current_fp = current.clean_pr.clean_pr_fp_rate
+    if current_fp - base_fp > threshold:
+        logger.error(
+            "REGRESSION: clean-PR false-positive rate rose %.3f (baseline=%.3f, current=%.3f)",
+            current_fp - base_fp,
+            base_fp,
+            current_fp,
+        )
+        passed = False
+    else:
+        logger.info(
+            "clean-PR FP rate=%.3f (baseline=%.3f, delta=%+.3f)",
+            current_fp,
+            base_fp,
+            current_fp - base_fp,
+        )
     return passed
 
 
@@ -331,8 +406,31 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--baseline", type=Path, default=EVAL_DIR / "baselines" / "baseline.json")
     parser.add_argument("--output", type=Path, default=None, help="Write full results JSON")
     parser.add_argument("--threshold", type=float, default=0.05, help="Max allowed F1 drop per category")
+    parser.add_argument(
+        "--line-tolerance",
+        type=int,
+        default=5,
+        help="Lines a predicted comment may sit away from its label and still match in strict mode.",
+    )
     parser.add_argument("--gate", action="store_true", help="Exit non-zero on regression (CI mode)")
-    parser.add_argument("--no-save-baseline", action="store_true", help="Do not auto-create a missing baseline")
+    parser.add_argument(
+        "--no-save-baseline",
+        action="store_true",
+        default=True,
+        help="Do not auto-create a missing baseline (default). Use --save-baseline to mint one.",
+    )
+    parser.add_argument(
+        "--save-baseline",
+        dest="no_save_baseline",
+        action="store_false",
+        help="Write the current run as the baseline when none exists. Use deliberately.",
+    )
+    parser.add_argument(
+        "--min-support",
+        type=int,
+        default=5,
+        help="Categories with fewer labeled examples than this are reported but not gated.",
+    )
     parser.add_argument("--no-mock", action="store_true", help="Use real LLM providers instead of mock mode")
     parser.add_argument(
         "--persist-db",
@@ -369,10 +467,24 @@ def main() -> int:
         logger.exception("Pipeline run failed: %s", exc)
         return EXIT_PIPELINE_ERROR
 
-    scorer = EvalScorer(line_tolerance=5)
+    scorer = EvalScorer(line_tolerance=args.line_tolerance)
     dual = scorer.score_dataset_dual(predictions, ground_truths, clean_pr_flags=clean_flags)
 
+    mock_mode = not args.no_mock
+    models = sorted({str(m.get("model_version")) for m in metadata if m.get("model_version")})
+    estimated_tokens = any(m.get("tokens_estimated") for m in metadata)
+
     summary = dual.summary()
+    summary["_meta"] = {
+        "dataset_version": args.dataset_version,
+        "fixture_count": len(fixtures),
+        "mock_mode": mock_mode,
+        "model": "mock" if mock_mode else (models[0] if len(models) == 1 else ",".join(models)),
+        "line_tolerance": scorer.line_tolerance,
+        "min_support": args.min_support,
+        "token_counts_estimated": estimated_tokens,
+        "git_commit_sha": os.environ.get("GITHUB_SHA"),
+    }
     summary["per_pr"] = metadata
     logger.info(
         "Strict overall F1=%.3f | Soft overall F1=%.3f | Clean-PR FP rate=%.2f%%",
@@ -397,6 +509,8 @@ def main() -> int:
         baseline_path=args.baseline,
         threshold=args.threshold,
         save_if_missing=not args.no_save_baseline,
+        mock_mode=mock_mode,
+        min_support=args.min_support,
     )
 
     if args.gate and not passed:

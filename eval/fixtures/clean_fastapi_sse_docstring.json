@@ -1,0 +1,24 @@
+{
+  "pr_id": "clean_fastapi_sse_docstring",
+  "repo": "tiangolo/fastapi",
+  "pr_number": 0,
+  "pr_title": "\ud83d\udcdd Fix `format_sse_event` docstring rendering of `\\n\\n` terminator (#15613)",
+  "is_clean": true,
+  "diff": "diff --git a/fastapi/sse.py b/fastapi/sse.py\nindex 642ff773..c3133483 100644\n--- a/fastapi/sse.py\n+++ b/fastapi/sse.py\n@@ -207,7 +207,7 @@ def format_sse_event(\n ) -> bytes:\n     \"\"\"Build SSE wire-format bytes from **pre-serialized** data.\n \n-    The result always ends with `\\n\\n` (the event terminator).\n+    The result always ends with `\\\\n\\\\n` (the event terminator).\n     \"\"\"\n     lines: list[str] = []\n \n",
+  "expected_comments": [],
+  "expected_no_comments": [],
+  "context_files": {
+    "fastapi/sse.py": [
+      "# fastapi/sse.py (module header, lines 1-40)\nfrom typing import Annotated, Any\n\nfrom annotated_doc import Doc\nfrom pydantic import AfterValidator, BaseModel, Field, model_validator\nfrom starlette.responses import StreamingResponse\n\n# Canonical SSE event schema matching the OpenAPI 3.2 spec\n# (Section 4.14.4 \"Special Considerations for Server-Sent Events\")\n_SSE_EVENT_SCHEMA: dict[str, Any] = {\n    \"type\": \"object\",\n    \"properties\": {\n        \"data\": {\"type\": \"string\"},\n        \"event\": {\"type\": \"string\"},\n        \"id\": {\"type\": \"string\"},\n        \"retry\": {\"type\": \"integer\", \"minimum\": 0},\n    },\n}\n\n\nclass EventSourceResponse(StreamingResponse):\n    \"\"\"Streaming response with `text/event-stream` media type.\n\n    Use as `response_class=EventSourceResponse` on a *path operation* that uses `yield`\n    to enable Server Sent Events (SSE) responses.\n\n    Works with **any HTTP method** (`GET`, `POST`, etc.), which makes it compatible\n    with protocols like MCP that stream SSE over `POST`.\n\n    The actual encoding logic lives in the FastAPI routing layer. This class\n    serves mainly as a marker and sets the correct `Content-Type`.\n    \"\"\"\n\n    media_type = \"text/event-stream\"\n\n\ndef _check_single_line(v: str | None, field_name: str) -> str | None:\n    if v is not None and (\"\\r\" in v or \"\\n\" in v):\n        raise ValueError(f\"SSE '{field_name}' must be a single line\")\n    return v",
+      "# fastapi/sse.py (lines 147-205)\n@model_validator(mode=\"after\")\n    def _check_data_exclusive(self) -> \"ServerSentEvent\":\n        if self.data is not None and self.raw_data is not None:\n            raise ValueError(\n                \"Cannot set both 'data' and 'raw_data' on the same \"\n                \"ServerSentEvent. Use 'data' for JSON-serialized payloads \"\n                \"or 'raw_data' for pre-formatted strings.\"\n            )\n        return self\n\n\ndef _split_sse_lines(value: str) -> list[str]:\n    # Split on SSE-spec line terminators only (\\n, \\r\\n, \\r), preserving\n    # trailing empty strings.\n    return value.replace(\"\\r\\n\", \"\\n\").replace(\"\\r\", \"\\n\").split(\"\\n\")\n\n\ndef format_sse_event(\n    *,\n    data_str: Annotated[\n        str | None,\n        Doc(\n            \"\"\"\n            Pre-serialized data string to use as the `data:` field.\n            \"\"\"\n        ),\n    ] = None,\n    event: Annotated[\n        str | None,\n        Doc(\n            \"\"\"\n            Optional event type name (`event:` field).\n            \"\"\"\n        ),\n    ] = None,\n    id: Annotated[\n        str | None,\n        Doc(\n            \"\"\"\n            Optional event ID (`id:` field).\n            \"\"\"\n        ),\n    ] = None,\n    retry: Annotated[\n        int | None,\n        Doc(\n            \"\"\"\n            Optional reconnection time in milliseconds (`retry:` field).\n            \"\"\"\n        ),\n    ] = None,\n    comment: Annotated[\n        str | None,\n        Doc(\n            \"\"\"\n            Optional comment line(s) (`:` prefix).\n            \"\"\"\n        ),"
+    ]
+  },
+  "provenance": {
+    "source_repo": "tiangolo/fastapi",
+    "source_commit": "12242c4fba71231440ed55ccb5bd10c3350c8465",
+    "source_url": "https://github.com/tiangolo/fastapi/commit/12242c4fba71231440ed55ccb5bd10c3350c8465",
+    "direction": "forward",
+    "upstream_subject": "\ud83d\udcdd Fix `format_sse_event` docstring rendering of `\\n\\n` terminator (#15613)",
+    "label_basis": "Real upstream commit that does not change behaviour; no comment expected."
+  }
+}

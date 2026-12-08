@@ -1,0 +1,24 @@
+{
+  "pr_id": "clean_express_jsdoc_response",
+  "repo": "expressjs/express",
+  "pr_number": 0,
+  "pr_title": "docs: fix typo in private api jsdoc",
+  "is_clean": true,
+  "diff": "diff --git a/lib/response.js b/lib/response.js\nindex ba020085..ccf8d91b 100644\n--- a/lib/response.js\n+++ b/lib/response.js\n@@ -1113,7 +1113,7 @@ function sendfile(res, file, options, callback) {\n  * ability to escape characters that can trigger HTML sniffing.\n  *\n  * @param {*} value\n- * @param {function} replaces\n+ * @param {function} replacer\n  * @param {number} spaces\n  * @param {boolean} escape\n  * @returns {string}\n",
+  "expected_comments": [],
+  "expected_no_comments": [],
+  "context_files": {
+    "lib/response.js": [
+      "# lib/response.js (module header, lines 1-40)\n/*!\n * express\n * Copyright(c) 2009-2013 TJ Holowaychuk\n * Copyright(c) 2014-2015 Douglas Christopher Wilson\n * MIT Licensed\n */\n\n'use strict';\n\n/**\n * Module dependencies.\n * @private\n */\n\nvar Buffer = require('safe-buffer').Buffer\nvar contentDisposition = require('content-disposition');\nvar deprecate = require('depd')('express');\nvar encodeUrl = require('encodeurl');\nvar escapeHtml = require('escape-html');\nvar http = require('http');\nvar isAbsolute = require('./utils').isAbsolute;\nvar onFinished = require('on-finished');\nvar path = require('path');\nvar statuses = require('statuses')\nvar merge = require('utils-merge');\nvar sign = require('cookie-signature').sign;\nvar normalizeType = require('./utils').normalizeType;\nvar normalizeTypes = require('./utils').normalizeTypes;\nvar setCharset = require('./utils').setCharset;\nvar cookie = require('cookie');\nvar send = require('send');\nvar extname = path.extname;\nvar mime = send.mime;\nvar resolve = path.resolve;\nvar vary = require('vary');\n\n/**\n * Response prototype.\n * @public\n */",
+      "# lib/response.js (lines 1053-1111)\nfunction onend() {\n    if (done) return;\n    done = true;\n    callback();\n  }\n\n  // file\n  function onfile() {\n    streaming = false;\n  }\n\n  // finished\n  function onfinish(err) {\n    if (err && err.code === 'ECONNRESET') return onaborted();\n    if (err) return onerror(err);\n    if (done) return;\n\n    setImmediate(function () {\n      if (streaming !== false && !done) {\n        onaborted();\n        return;\n      }\n\n      if (done) return;\n      done = true;\n      callback();\n    });\n  }\n\n  // streaming\n  function onstream() {\n    streaming = true;\n  }\n\n  file.on('directory', ondirectory);\n  file.on('end', onend);\n  file.on('error', onerror);\n  file.on('file', onfile);\n  file.on('stream', onstream);\n  onFinished(res, onfinish);\n\n  if (options.headers) {\n    // set headers on successful transfer\n    file.on('headers', function headers(res) {\n      var obj = options.headers;\n      var keys = Object.keys(obj);\n\n      for (var i = 0; i < keys.length; i++) {\n        var k = keys[i];\n        res.setHeader(k, obj[k]);\n      }\n    });\n  }\n\n  // pipe\n  file.pipe(res);\n}\n\n/**"
+    ]
+  },
+  "provenance": {
+    "source_repo": "expressjs/express",
+    "source_commit": "d0e166c3c6eaf80871b7f38839ea90e048452844",
+    "source_url": "https://github.com/expressjs/express/commit/d0e166c3c6eaf80871b7f38839ea90e048452844",
+    "direction": "forward",
+    "upstream_subject": "docs: fix typo in private api jsdoc",
+    "label_basis": "Real upstream commit that does not change behaviour; no comment expected."
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "pr_id": "clean_urllib3_remove_elif",
+  "repo": "urllib3/urllib3",
+  "pr_number": 0,
+  "pr_title": "Remove unnecessary elif blocks",
+  "is_clean": true,
+  "diff": "diff --git a/src/urllib3/util/util.py b/src/urllib3/util/util.py\nindex e29ccd99..47523f6d 100644\n--- a/src/urllib3/util/util.py\n+++ b/src/urllib3/util/util.py\n@@ -9,7 +9,7 @@ def to_bytes(\n         return x\n     elif not isinstance(x, str):\n         raise TypeError(f\"not expecting type {type(x).__name__}\")\n-    elif encoding or errors:\n+    if encoding or errors:\n         return x.encode(encoding or \"utf-8\", errors=errors or \"strict\")\n     return x.encode()\n \n@@ -21,7 +21,7 @@ def to_str(\n         return x\n     elif not isinstance(x, bytes):\n         raise TypeError(f\"not expecting type {type(x).__name__}\")\n-    elif encoding or errors:\n+    if encoding or errors:\n         return x.decode(encoding or \"utf-8\", errors=errors or \"strict\")\n     return x.decode()\n \n",
+  "expected_comments": [],
+  "expected_no_comments": [],
+  "context_files": {
+    "src/urllib3/util/util.py": [
+      "# src/urllib3/util/util.py (module header, lines 1-40)\nfrom types import TracebackType\nfrom typing import NoReturn, Optional, Type, Union\n\n\ndef to_bytes(\n    x: Union[str, bytes], encoding: Optional[str] = None, errors: Optional[str] = None\n) -> bytes:\n    if isinstance(x, bytes):\n        return x\n    elif not isinstance(x, str):\n        raise TypeError(f\"not expecting type {type(x).__name__}\")\n    if encoding or errors:\n        return x.encode(encoding or \"utf-8\", errors=errors or \"strict\")\n    return x.encode()\n\n\ndef to_str(\n    x: Union[str, bytes], encoding: Optional[str] = None, errors: Optional[str] = None\n) -> str:\n    if isinstance(x, str):\n        return x\n    elif not isinstance(x, bytes):\n        raise TypeError(f\"not expecting type {type(x).__name__}\")\n    if encoding or errors:\n        return x.decode(encoding or \"utf-8\", errors=errors or \"strict\")\n    return x.decode()\n\n\ndef reraise(\n    tp: Optional[Type[BaseException]],\n    value: BaseException,\n    tb: Optional[TracebackType] = None,\n) -> NoReturn:\n    try:\n        if value.__traceback__ is not tb:\n            raise value.with_traceback(tb)\n        raise value\n    finally:\n        value = None  # type: ignore\n        tb = None",
+      "# src/urllib3/util/util.py (lines 1-7)\nfrom types import TracebackType\nfrom typing import NoReturn, Optional, Type, Union\n\n\ndef to_bytes(\n    x: Union[str, bytes], encoding: Optional[str] = None, errors: Optional[str] = None\n) -> bytes:"
+    ]
+  },
+  "provenance": {
+    "source_repo": "urllib3/urllib3",
+    "source_commit": "64401ba6940ab80ecb93c6012cf3a6d7204e1f2a",
+    "source_url": "https://github.com/urllib3/urllib3/commit/64401ba6940ab80ecb93c6012cf3a6d7204e1f2a",
+    "direction": "forward",
+    "upstream_subject": "Remove unnecessary elif blocks",
+    "label_basis": "Real upstream commit that does not change behaviour; no comment expected."
+  }
+}

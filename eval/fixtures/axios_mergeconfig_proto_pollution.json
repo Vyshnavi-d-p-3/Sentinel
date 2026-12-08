@@ -1,0 +1,32 @@
+{
+  "pr_id": "axios_mergeconfig_proto_pollution",
+  "repo": "axios/axios",
+  "pr_number": 0,
+  "pr_title": "Revert: fix(security): guard mergeConfig value reads with hasOwnProp",
+  "is_clean": false,
+  "diff": "diff --git a/lib/core/mergeConfig.js b/lib/core/mergeConfig.js\nindex ce7afb6d..38ac341f 100644\n--- a/lib/core/mergeConfig.js\n+++ b/lib/core/mergeConfig.js\n@@ -99,9 +99,7 @@ export default function mergeConfig(config1, config2) {\n   utils.forEach(Object.keys({ ...config1, ...config2 }), function computeConfigValue(prop) {\n     if (prop === '__proto__' || prop === 'constructor' || prop === 'prototype') return;\n     const merge = utils.hasOwnProp(mergeMap, prop) ? mergeMap[prop] : mergeDeepProperties;\n-    const a = utils.hasOwnProp(config1, prop) ? config1[prop] : undefined;\n-    const b = utils.hasOwnProp(config2, prop) ? config2[prop] : undefined;\n-    const configValue = merge(a, b, prop);\n+    const configValue = merge(config1[prop], config2[prop], prop);\n     (utils.isUndefined(configValue) && merge !== mergeDirectKeys) || (config[prop] = configValue);\n   });\n \n",
+  "expected_comments": [
+    {
+      "file": "lib/core/mergeConfig.js",
+      "line": 102,
+      "category": "security",
+      "severity": "high",
+      "description": "Config values are read with plain property access, so properties inherited from Object.prototype are treated as caller-supplied config. If any dependency has polluted the prototype, those values silently become part of the merged request config. Read each property only when hasOwnProp confirms it is an own property."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "lib/core/mergeConfig.js": [
+      "# lib/core/mergeConfig.js (module header, lines 1-40)\n'use strict';\n\nimport utils from '../utils.js';\nimport AxiosHeaders from './AxiosHeaders.js';\n\nconst headersToObject = (thing) => (thing instanceof AxiosHeaders ? { ...thing } : thing);\n\n/**\n * Config-specific merge-function which creates a new config-object\n * by merging two configuration objects together.\n *\n * @param {Object} config1\n * @param {Object} config2\n *\n * @returns {Object} New object resulting from merging config2 to config1\n */\nexport default function mergeConfig(config1, config2) {\n  // eslint-disable-next-line no-param-reassign\n  config2 = config2 || {};\n  const config = {};\n\n  function getMergedValue(target, source, prop, caseless) {\n    if (utils.isPlainObject(target) && utils.isPlainObject(source)) {\n      return utils.merge.call({ caseless }, target, source);\n    } else if (utils.isPlainObject(source)) {\n      return utils.merge({}, source);\n    } else if (utils.isArray(source)) {\n      return source.slice();\n    }\n    return source;\n  }\n\n  function mergeDeepProperties(a, b, prop, caseless) {\n    if (!utils.isUndefined(b)) {\n      return getMergedValue(a, b, prop, caseless);\n    } else if (!utils.isUndefined(a)) {\n      return getMergedValue(undefined, a, prop, caseless);\n    }\n  }",
+      "# lib/core/mergeConfig.js (lines 39-97)\n}\n\n  // eslint-disable-next-line consistent-return\n  function valueFromConfig2(a, b) {\n    if (!utils.isUndefined(b)) {\n      return getMergedValue(undefined, b);\n    }\n  }\n\n  // eslint-disable-next-line consistent-return\n  function defaultToConfig2(a, b) {\n    if (!utils.isUndefined(b)) {\n      return getMergedValue(undefined, b);\n    } else if (!utils.isUndefined(a)) {\n      return getMergedValue(undefined, a);\n    }\n  }\n\n  // eslint-disable-next-line consistent-return\n  function mergeDirectKeys(a, b, prop) {\n    if (prop in config2) {\n      return getMergedValue(a, b);\n    } else if (prop in config1) {\n      return getMergedValue(undefined, a);\n    }\n  }\n\n  const mergeMap = {\n    url: valueFromConfig2,\n    method: valueFromConfig2,\n    data: valueFromConfig2,\n    baseURL: defaultToConfig2,\n    transformRequest: defaultToConfig2,\n    transformResponse: defaultToConfig2,\n    paramsSerializer: defaultToConfig2,\n    timeout: defaultToConfig2,\n    timeoutMessage: defaultToConfig2,\n    withCredentials: defaultToConfig2,\n    withXSRFToken: defaultToConfig2,\n    adapter: defaultToConfig2,\n    responseType: defaultToConfig2,\n    xsrfCookieName: defaultToConfig2,\n    xsrfHeaderName: defaultToConfig2,\n    onUploadProgress: defaultToConfig2,\n    onDownloadProgress: defaultToConfig2,\n    decompress: defaultToConfig2,\n    maxContentLength: defaultToConfig2,\n    maxBodyLength: defaultToConfig2,\n    beforeRedirect: defaultToConfig2,\n    transport: defaultToConfig2,\n    httpAgent: defaultToConfig2,\n    httpsAgent: defaultToConfig2,\n    cancelToken: defaultToConfig2,\n    socketPath: defaultToConfig2,\n    responseEncoding: defaultToConfig2,\n    validateStatus: mergeDirectKeys,\n    headers: (a, b, prop) =>\n      mergeDeepProperties(headersToObject(a), headersToObject(b), prop, true),\n  };"
+    ]
+  },
+  "provenance": {
+    "source_repo": "axios/axios",
+    "source_commit": "17b90d0be692f1704e4623731163285b0480520f",
+    "source_url": "https://github.com/axios/axios/commit/17b90d0be692f1704e4623731163285b0480520f",
+    "direction": "revert",
+    "upstream_subject": "fix(security): guard mergeConfig value reads with hasOwnProp",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

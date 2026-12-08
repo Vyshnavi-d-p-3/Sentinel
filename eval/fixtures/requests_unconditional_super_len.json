@@ -1,0 +1,32 @@
+{
+  "pr_id": "requests_unconditional_super_len",
+  "repo": "psf/requests",
+  "pr_number": 0,
+  "pr_title": "Revert: Avoid an unnecessary computation of the length of data for non-stream requests (which determines content-length based upon body content).",
+  "is_clean": false,
+  "diff": "diff --git a/requests/models.py b/requests/models.py\nindex ae6eb708..6e20ac4d 100644\n--- a/requests/models.py\n+++ b/requests/models.py\n@@ -473,12 +473,12 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):\n             not isinstance(data, (basestring, list, tuple, Mapping))\n         ])\n \n-        if is_stream:\n-            try:\n-                length = super_len(data)\n-            except (TypeError, AttributeError, UnsupportedOperation):\n-                length = None\n+        try:\n+            length = super_len(data)\n+        except (TypeError, AttributeError, UnsupportedOperation):\n+            length = None\n \n+        if is_stream:\n             body = data\n \n             if getattr(body, 'tell', None) is not None:\n",
+  "expected_comments": [
+    {
+      "file": "requests/models.py",
+      "line": 476,
+      "category": "performance",
+      "severity": "low",
+      "description": "super_len(data) is computed for every request, but the result is only used on the streaming branch. For non-stream bodies this walks the object to measure something that is then discarded. Move the computation inside the branch that consumes it."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "requests/models.py": [
+      "# requests/models.py (module header, lines 1-40)\n# -*- coding: utf-8 -*-\n\n\"\"\"\nrequests.models\n~~~~~~~~~~~~~~~\n\nThis module contains the primary objects that power Requests.\n\"\"\"\n\nimport datetime\nimport sys\n\n# Import encoding now, to avoid implicit import later.\n# Implicit import within threads may cause LookupError when standard library is in a ZIP,\n# such as in Embedded Python. See https://github.com/psf/requests/issues/3578.\nimport encodings.idna\n\nfrom urllib3.fields import RequestField\nfrom urllib3.filepost import encode_multipart_formdata\nfrom urllib3.util import parse_url\nfrom urllib3.exceptions import (\n    DecodeError, ReadTimeoutError, ProtocolError, LocationParseError)\n\nfrom io import UnsupportedOperation\nfrom .hooks import default_hooks\nfrom .structures import CaseInsensitiveDict\n\nfrom .auth import HTTPBasicAuth\nfrom .cookies import cookiejar_from_dict, get_cookie_header, _copy_cookie_jar\nfrom .exceptions import (\n    HTTPError, MissingSchema, InvalidURL, ChunkedEncodingError,\n    ContentDecodingError, ConnectionError, StreamConsumedError)\nfrom ._internal_utils import to_native_string, unicode_is_ascii\nfrom .utils import (\n    guess_filename, get_auth_from_url, requote_uri,\n    stream_decode_response_unicode, to_key_val_list, parse_header_links,\n    iter_slices, guess_json_utf, super_len, check_header_validity)\nfrom .compat import (\n    Callable, Mapping,\n    cookielib, urlunparse, urlsplit, urlencode, str, bytes,",
+      "# requests/models.py (lines 413-471)\n# Bare domains aren't valid URLs.\n        if not path:\n            path = '/'\n\n        if is_py2:\n            if isinstance(scheme, str):\n                scheme = scheme.encode('utf-8')\n            if isinstance(netloc, str):\n                netloc = netloc.encode('utf-8')\n            if isinstance(path, str):\n                path = path.encode('utf-8')\n            if isinstance(query, str):\n                query = query.encode('utf-8')\n            if isinstance(fragment, str):\n                fragment = fragment.encode('utf-8')\n\n        if isinstance(params, (str, bytes)):\n            params = to_native_string(params)\n\n        enc_params = self._encode_params(params)\n        if enc_params:\n            if query:\n                query = '%s&%s' % (query, enc_params)\n            else:\n                query = enc_params\n\n        url = requote_uri(urlunparse([scheme, netloc, path, None, query, fragment]))\n        self.url = url\n\n    def prepare_headers(self, headers):\n        \"\"\"Prepares the given HTTP headers.\"\"\"\n\n        self.headers = CaseInsensitiveDict()\n        if headers:\n            for header in headers.items():\n                # Raise exception on invalid header value.\n                check_header_validity(header)\n                name, value = header\n                self.headers[to_native_string(name)] = value\n\n    def prepare_body(self, data, files, json=None):\n        \"\"\"Prepares the given HTTP body data.\"\"\"\n\n        # Check if file, fo, generator, iterator.\n        # If not, run through normal process.\n\n        # Nottin' on you.\n        body = None\n        content_type = None\n\n        if not data and json is not None:\n            # urllib3 requires a bytes-like body. Python 2's json.dumps\n            # provides this natively, but Python 3 gives a Unicode string.\n            content_type = 'application/json'\n            body = complexjson.dumps(json)\n            if not isinstance(body, bytes):\n                body = body.encode('utf-8')\n\n        is_stream = all(["
+    ]
+  },
+  "provenance": {
+    "source_repo": "psf/requests",
+    "source_commit": "71a05cf28985da6bb56ee27b91d7cd005ce8da9d",
+    "source_url": "https://github.com/psf/requests/commit/71a05cf28985da6bb56ee27b91d7cd005ce8da9d",
+    "direction": "revert",
+    "upstream_subject": "Avoid an unnecessary computation of the length of data for non-stream requests (which determines content-length based upon body content).",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

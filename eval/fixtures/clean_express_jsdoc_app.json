@@ -1,0 +1,24 @@
+{
+  "pr_id": "clean_express_jsdoc_app",
+  "repo": "expressjs/express",
+  "pr_number": 0,
+  "pr_title": "docs: fix typo in jsdoc comment",
+  "is_clean": true,
+  "diff": "diff --git a/lib/application.js b/lib/application.js\nindex 1abe8d08..8097d81a 100644\n--- a/lib/application.js\n+++ b/lib/application.js\n@@ -338,7 +338,7 @@ app.param = function param(name, fn) {\n  * Assign `setting` to `val`, or return `setting`'s value.\n  *\n  *    app.set('foo', 'bar');\n- *    app.get('foo');\n+ *    app.set('foo');\n  *    // => \"bar\"\n  *\n  * Mounted servers inherit their parent server's settings.\n",
+  "expected_comments": [],
+  "expected_no_comments": [],
+  "context_files": {
+    "lib/application.js": [
+      "# lib/application.js (module header, lines 1-40)\n/*!\n * express\n * Copyright(c) 2009-2013 TJ Holowaychuk\n * Copyright(c) 2013 Roman Shtylman\n * Copyright(c) 2014-2015 Douglas Christopher Wilson\n * MIT Licensed\n */\n\n'use strict';\n\n/**\n * Module dependencies.\n * @private\n */\n\nvar finalhandler = require('finalhandler');\nvar Router = require('./router');\nvar methods = require('methods');\nvar middleware = require('./middleware/init');\nvar query = require('./middleware/query');\nvar debug = require('debug')('express:application');\nvar View = require('./view');\nvar http = require('http');\nvar compileETag = require('./utils').compileETag;\nvar compileQueryParser = require('./utils').compileQueryParser;\nvar compileTrust = require('./utils').compileTrust;\nvar deprecate = require('depd')('express');\nvar flatten = require('array-flatten');\nvar merge = require('utils-merge');\nvar resolve = require('path').resolve;\nvar setPrototypeOf = require('setprototypeof')\nvar slice = Array.prototype.slice;\n\n/**\n * Application prototype.\n */\n\nvar app = exports = module.exports = {};\n\n/**",
+      "# lib/application.js (lines 278-336)\n* though note that it aliases this method as `ejs.__express` internally\n * so if you're using \".ejs\" extensions you dont need to do anything.\n *\n * Some template engines do not follow this convention, the\n * [Consolidate.js](https://github.com/tj/consolidate.js)\n * library was created to map all of node's popular template\n * engines to follow this convention, thus allowing them to\n * work seamlessly within Express.\n *\n * @param {String} ext\n * @param {Function} fn\n * @return {app} for chaining\n * @public\n */\n\napp.engine = function engine(ext, fn) {\n  if (typeof fn !== 'function') {\n    throw new Error('callback function required');\n  }\n\n  // get file extension\n  var extension = ext[0] !== '.'\n    ? '.' + ext\n    : ext;\n\n  // store engine\n  this.engines[extension] = fn;\n\n  return this;\n};\n\n/**\n * Proxy to `Router#param()` with one added api feature. The _name_ parameter\n * can be an array of names.\n *\n * See the Router#param() docs for more details.\n *\n * @param {String|Array} name\n * @param {Function} fn\n * @return {app} for chaining\n * @public\n */\n\napp.param = function param(name, fn) {\n  this.lazyrouter();\n\n  if (Array.isArray(name)) {\n    for (var i = 0; i < name.length; i++) {\n      this.param(name[i], fn);\n    }\n\n    return this;\n  }\n\n  this._router.param(name, fn);\n\n  return this;\n};"
+    ]
+  },
+  "provenance": {
+    "source_repo": "expressjs/express",
+    "source_commit": "fa272edf843a31aa242390d46935437451707d54",
+    "source_url": "https://github.com/expressjs/express/commit/fa272edf843a31aa242390d46935437451707d54",
+    "direction": "forward",
+    "upstream_subject": "docs: fix typo in jsdoc comment",
+    "label_basis": "Real upstream commit that does not change behaviour; no comment expected."
+  }
+}

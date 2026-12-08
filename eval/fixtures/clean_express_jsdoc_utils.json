@@ -1,0 +1,24 @@
+{
+  "pr_id": "clean_express_jsdoc_utils",
+  "repo": "expressjs/express",
+  "pr_number": 0,
+  "pr_title": "docs: fix incomplete JSDoc comment",
+  "is_clean": true,
+  "diff": "diff --git a/lib/utils.js b/lib/utils.js\nindex 7797b068..799a6a2b 100644\n--- a/lib/utils.js\n+++ b/lib/utils.js\n@@ -120,6 +120,7 @@ exports.contentDisposition = deprecate.function(contentDisposition,\n  * also includes `.originalIndex` for stable sorting\n  *\n  * @param {String} str\n+ * @param {Number} index\n  * @return {Object}\n  * @api private\n  */\n",
+  "expected_comments": [],
+  "expected_no_comments": [],
+  "context_files": {
+    "lib/utils.js": [
+      "# lib/utils.js (module header, lines 1-40)\n/*!\n * express\n * Copyright(c) 2009-2013 TJ Holowaychuk\n * Copyright(c) 2014-2015 Douglas Christopher Wilson\n * MIT Licensed\n */\n\n'use strict';\n\n/**\n * Module dependencies.\n * @api private\n */\n\nvar Buffer = require('safe-buffer').Buffer\nvar contentDisposition = require('content-disposition');\nvar contentType = require('content-type');\nvar deprecate = require('depd')('express');\nvar flatten = require('array-flatten');\nvar mime = require('send').mime;\nvar etag = require('etag');\nvar proxyaddr = require('proxy-addr');\nvar qs = require('qs');\nvar querystring = require('querystring');\n\n/**\n * Return strong ETag for `body`.\n *\n * @param {String|Buffer} body\n * @param {String} [encoding]\n * @return {String}\n * @api private\n */\n\nexports.etag = createETagGenerator({ weak: false })\n\n/**\n * Return weak ETag for `body`.\n *\n * @param {String|Buffer} body",
+      "# lib/utils.js (lines 60-118)\n};\n\n/**\n * Flatten the given `arr`.\n *\n * @param {Array} arr\n * @return {Array}\n * @api private\n */\n\nexports.flatten = deprecate.function(flatten,\n  'utils.flatten: use array-flatten npm module instead');\n\n/**\n * Normalize the given `type`, for example \"html\" becomes \"text/html\".\n *\n * @param {String} type\n * @return {Object}\n * @api private\n */\n\nexports.normalizeType = function(type){\n  return ~type.indexOf('/')\n    ? acceptParams(type)\n    : { value: mime.lookup(type), params: {} };\n};\n\n/**\n * Normalize `types`, for example \"html\" becomes \"text/html\".\n *\n * @param {Array} types\n * @return {Array}\n * @api private\n */\n\nexports.normalizeTypes = function(types){\n  var ret = [];\n\n  for (var i = 0; i < types.length; ++i) {\n    ret.push(exports.normalizeType(types[i]));\n  }\n\n  return ret;\n};\n\n/**\n * Generate Content-Disposition header appropriate for the filename.\n * non-ascii filenames are urlencoded and a filename* parameter is added\n *\n * @param {String} filename\n * @return {String}\n * @api private\n */\n\nexports.contentDisposition = deprecate.function(contentDisposition,\n  'utils.contentDisposition: use content-disposition npm module instead');\n\n/**\n * Parse accept params `str` returning an"
+    ]
+  },
+  "provenance": {
+    "source_repo": "expressjs/express",
+    "source_commit": "bf4c3ee00f3b95a329fc1dd4dd0cd17c74178121",
+    "source_url": "https://github.com/expressjs/express/commit/bf4c3ee00f3b95a329fc1dd4dd0cd17c74178121",
+    "direction": "forward",
+    "upstream_subject": "docs: fix incomplete JSDoc comment",
+    "label_basis": "Real upstream commit that does not change behaviour; no comment expected."
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "pr_id": "bodyparser_param_count_dos",
+  "repo": "expressjs/body-parser",
+  "pr_number": 0,
+  "pr_title": "Revert: sec: security patch for CVE-2025-13466",
+  "is_clean": false,
+  "diff": "diff --git a/lib/types/urlencoded.js b/lib/types/urlencoded.js\nindex 9240937..ae6b247 100644\n--- a/lib/types/urlencoded.js\n+++ b/lib/types/urlencoded.js\n@@ -127,16 +127,11 @@ function createQueryParser (options) {\n  *\n  * @param {string} body\n  * @param {number} limit\n- * @return {number|undefined} Returns undefined if limit exceeded\n  * @api private\n  */\n+\n function parameterCount (body, limit) {\n-  let count = 0\n-  let index = -1\n-  do {\n-    count++\n-    if (count > limit) return undefined // Early exit if limit exceeded\n-    index = body.indexOf('&', index + 1)\n-  } while (index !== -1)\n-  return count\n+  var len = body.split('&').length\n+\n+  return len > limit ? undefined : len - 1\n }\n",
+  "expected_comments": [
+    {
+      "file": "lib/types/urlencoded.js",
+      "line": 134,
+      "category": "security",
+      "severity": "high",
+      "description": "parameterCount splits the entire request body on '&' and allocates the full array before comparing its length against the limit. A body with a very large number of parameters is fully materialized in memory before the limit rejects it, so the parameter limit does not bound memory use. Count incrementally and bail out once the limit is exceeded."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "lib/types/urlencoded.js": [
+      "# lib/types/urlencoded.js (module header, lines 1-40)\n/*!\n * body-parser\n * Copyright(c) 2014 Jonathan Ong\n * Copyright(c) 2014-2015 Douglas Christopher Wilson\n * MIT Licensed\n */\n\n'use strict'\n\n/**\n * Module dependencies.\n * @private\n */\n\nvar createError = require('http-errors')\nvar debug = require('debug')('body-parser:urlencoded')\nvar read = require('../read')\nvar qs = require('qs')\nvar { normalizeOptions } = require('../utils')\n\n/**\n * Module exports.\n */\n\nmodule.exports = urlencoded\n\n/**\n * Create a middleware to parse urlencoded bodies.\n *\n * @param {object} [options]\n * @return {function}\n * @public\n */\n\nfunction urlencoded (options) {\n  const normalizedOptions = normalizeOptions(options, 'application/x-www-form-urlencoded')\n\n  if (normalizedOptions.defaultCharset !== 'utf-8' && normalizedOptions.defaultCharset !== 'iso-8859-1') {\n    throw new TypeError('option defaultCharset must be either utf-8 or iso-8859-1')\n  }",
+      "# lib/types/urlencoded.js (lines 67-125)\nfunction createQueryParser (options) {\n  var extended = Boolean(options?.extended)\n  var parameterLimit = options?.parameterLimit !== undefined\n    ? options?.parameterLimit\n    : 1000\n  var charsetSentinel = options?.charsetSentinel\n  var interpretNumericEntities = options?.interpretNumericEntities\n  var depth = extended ? (options?.depth !== undefined ? options?.depth : 32) : 0\n\n  if (isNaN(parameterLimit) || parameterLimit < 1) {\n    throw new TypeError('option parameterLimit must be a positive number')\n  }\n\n  if (isNaN(depth) || depth < 0) {\n    throw new TypeError('option depth must be a zero or a positive number')\n  }\n\n  if (isFinite(parameterLimit)) {\n    parameterLimit = parameterLimit | 0\n  }\n\n  return function queryparse (body, encoding) {\n    var paramCount = parameterCount(body, parameterLimit)\n\n    if (paramCount === undefined) {\n      debug('too many parameters')\n      throw createError(413, 'too many parameters', {\n        type: 'parameters.too.many'\n      })\n    }\n\n    var arrayLimit = extended ? Math.max(100, paramCount) : 0\n\n    debug('parse ' + (extended ? 'extended ' : '') + 'urlencoding')\n    try {\n      return qs.parse(body, {\n        allowPrototypes: true,\n        arrayLimit: arrayLimit,\n        depth: depth,\n        charsetSentinel: charsetSentinel,\n        interpretNumericEntities: interpretNumericEntities,\n        charset: encoding,\n        parameterLimit: parameterLimit,\n        strictDepth: true\n      })\n    } catch (err) {\n      if (err instanceof RangeError) {\n        throw createError(400, 'The input exceeded the depth', {\n          type: 'querystring.parse.rangeError'\n        })\n      } else {\n        throw err\n      }\n    }\n  }\n}\n\n/**"
+    ]
+  },
+  "provenance": {
+    "source_repo": "expressjs/body-parser",
+    "source_commit": "b204886a6744b0b6d297cd0e849d75de836f3b63",
+    "source_url": "https://github.com/expressjs/body-parser/commit/b204886a6744b0b6d297cd0e849d75de836f3b63",
+    "direction": "revert",
+    "upstream_subject": "sec: security patch for CVE-2025-13466",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

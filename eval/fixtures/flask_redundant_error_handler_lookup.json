@@ -1,0 +1,32 @@
+{
+  "pr_id": "flask_redundant_error_handler_lookup",
+  "repo": "pallets/flask",
+  "pr_number": 0,
+  "pr_title": "Revert: Optimize loop in Flask._find_error_handler()",
+  "is_clean": false,
+  "diff": "diff --git a/src/flask/app.py b/src/flask/app.py\nindex f6656458..cacb40a5 100644\n--- a/src/flask/app.py\n+++ b/src/flask/app.py\n@@ -1276,7 +1276,7 @@ class Flask(Scaffold):\n         \"\"\"\n         exc_class, code = self._get_exc_class_and_code(type(e))\n \n-        for c in [code, None] if code is not None else [None]:\n+        for c in [code, None]:\n             for name in chain(request.blueprints, [None]):\n                 handler_map = self.error_handler_spec[name][c]\n \n",
+  "expected_comments": [
+    {
+      "file": "src/flask/app.py",
+      "line": 1279,
+      "category": "performance",
+      "severity": "low",
+      "description": "When code is None the loop iterates over [None, None], so the entire blueprint lookup underneath runs twice with identical arguments on every unhandled exception. Build the candidate list conditionally."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "src/flask/app.py": [
+      "# src/flask/app.py (module header, lines 1-40)\nimport functools\nimport inspect\nimport logging\nimport os\nimport sys\nimport typing as t\nimport weakref\nfrom datetime import timedelta\nfrom itertools import chain\nfrom threading import Lock\nfrom types import TracebackType\n\nfrom werkzeug.datastructures import Headers\nfrom werkzeug.datastructures import ImmutableDict\nfrom werkzeug.exceptions import BadRequest\nfrom werkzeug.exceptions import BadRequestKeyError\nfrom werkzeug.exceptions import HTTPException\nfrom werkzeug.exceptions import InternalServerError\nfrom werkzeug.local import ContextVar\nfrom werkzeug.routing import BuildError\nfrom werkzeug.routing import Map\nfrom werkzeug.routing import MapAdapter\nfrom werkzeug.routing import RequestRedirect\nfrom werkzeug.routing import RoutingException\nfrom werkzeug.routing import Rule\nfrom werkzeug.wrappers import Response as BaseResponse\n\nfrom . import cli\nfrom . import json\nfrom .config import Config\nfrom .config import ConfigAttribute\nfrom .ctx import _AppCtxGlobals\nfrom .ctx import AppContext\nfrom .ctx import RequestContext\nfrom .globals import _request_ctx_stack\nfrom .globals import g\nfrom .globals import request\nfrom .globals import session\nfrom .helpers import _split_blueprint_path\nfrom .helpers import get_debug_flag",
+      "# src/flask/app.py (lines 1216-1274)\nself, f: BeforeFirstRequestCallable\n    ) -> BeforeFirstRequestCallable:\n        \"\"\"Registers a function to be run before the first request to this\n        instance of the application.\n\n        The function will be called without any arguments and its return\n        value is ignored.\n\n        .. versionadded:: 0.8\n        \"\"\"\n        self.before_first_request_funcs.append(f)\n        return f\n\n    @setupmethod\n    def teardown_appcontext(self, f: TeardownCallable) -> TeardownCallable:\n        \"\"\"Registers a function to be called when the application context\n        ends.  These functions are typically also called when the request\n        context is popped.\n\n        Example::\n\n            ctx = app.app_context()\n            ctx.push()\n            ...\n            ctx.pop()\n\n        When ``ctx.pop()`` is executed in the above example, the teardown\n        functions are called just before the app context moves from the\n        stack of active contexts.  This becomes relevant if you are using\n        such constructs in tests.\n\n        Since a request context typically also manages an application\n        context it would also be called when you pop a request context.\n\n        When a teardown function was called because of an unhandled exception\n        it will be passed an error object. If an :meth:`errorhandler` is\n        registered, it will handle the exception and the teardown will not\n        receive it.\n\n        The return values of teardown functions are ignored.\n\n        .. versionadded:: 0.9\n        \"\"\"\n        self.teardown_appcontext_funcs.append(f)\n        return f\n\n    @setupmethod\n    def shell_context_processor(self, f: t.Callable) -> t.Callable:\n        \"\"\"Registers a shell context processor function.\n\n        .. versionadded:: 0.11\n        \"\"\"\n        self.shell_context_processors.append(f)\n        return f\n\n    def _find_error_handler(self, e: Exception) -> t.Optional[ErrorHandlerCallable]:\n        \"\"\"Return a registered error handler for an exception in this order:\n        blueprint handler for a specific code, app handler for a specific code,\n        blueprint handler for an exception class, app handler for an exception"
+    ]
+  },
+  "provenance": {
+    "source_repo": "pallets/flask",
+    "source_commit": "491ea32803cb05fb8fc4dfb81ec6c96f94529eb0",
+    "source_url": "https://github.com/pallets/flask/commit/491ea32803cb05fb8fc4dfb81ec6c96f94529eb0",
+    "direction": "revert",
+    "upstream_subject": "Optimize loop in Flask._find_error_handler()",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

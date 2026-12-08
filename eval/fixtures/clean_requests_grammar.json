@@ -1,0 +1,24 @@
+{
+  "pr_id": "clean_requests_grammar",
+  "repo": "psf/requests",
+  "pr_number": 0,
+  "pr_title": "Grammar fix (#6133)",
+  "is_clean": true,
+  "diff": "diff --git a/requests/utils.py b/requests/utils.py\nindex 7a881b64..3df4cd15 100644\n--- a/requests/utils.py\n+++ b/requests/utils.py\n@@ -556,7 +556,7 @@ def get_encoding_from_headers(headers):\n \n \n def stream_decode_response_unicode(iterator, r):\n-    \"\"\"Stream decodes a iterator.\"\"\"\n+    \"\"\"Stream decodes an iterator.\"\"\"\n \n     if r.encoding is None:\n         yield from iterator\n",
+  "expected_comments": [],
+  "expected_no_comments": [],
+  "context_files": {
+    "requests/utils.py": [
+      "# requests/utils.py (module header, lines 1-40)\n\"\"\"\nrequests.utils\n~~~~~~~~~~~~~~\n\nThis module provides utility functions that are used within Requests\nthat are also useful for external consumption.\n\"\"\"\n\nimport codecs\nimport contextlib\nimport io\nimport os\nimport re\nimport socket\nimport struct\nimport sys\nimport tempfile\nimport warnings\nimport zipfile\nfrom collections import OrderedDict\n\nfrom urllib3.util import make_headers, parse_url\n\nfrom . import certs\nfrom .__version__ import __version__\n\n# to_native_string is unused here, but imported here for backwards compatibility\nfrom ._internal_utils import to_native_string  # noqa: F401\nfrom .compat import (\n    Mapping,\n    basestring,\n    bytes,\n    getproxies,\n    getproxies_environment,\n    integer_types,\n)\nfrom .compat import parse_http_list as _parse_list_header\nfrom .compat import (\n    proxy_bypass,\n    proxy_bypass_environment,",
+      "# requests/utils.py (lines 496-554)\ncharset_re = re.compile(r'<meta.*?charset=[\"\\']*(.+?)[\"\\'>]', flags=re.I)\n    pragma_re = re.compile(r'<meta.*?content=[\"\\']*;?charset=(.+?)[\"\\'>]', flags=re.I)\n    xml_re = re.compile(r'^<\\?xml.*?encoding=[\"\\']*(.+?)[\"\\'>]')\n\n    return (\n        charset_re.findall(content)\n        + pragma_re.findall(content)\n        + xml_re.findall(content)\n    )\n\n\ndef _parse_content_type_header(header):\n    \"\"\"Returns content type and parameters from given header\n\n    :param header: string\n    :return: tuple containing content type and dictionary of\n         parameters\n    \"\"\"\n\n    tokens = header.split(\";\")\n    content_type, params = tokens[0].strip(), tokens[1:]\n    params_dict = {}\n    items_to_strip = \"\\\"' \"\n\n    for param in params:\n        param = param.strip()\n        if param:\n            key, value = param, True\n            index_of_equals = param.find(\"=\")\n            if index_of_equals != -1:\n                key = param[:index_of_equals].strip(items_to_strip)\n                value = param[index_of_equals + 1 :].strip(items_to_strip)\n            params_dict[key.lower()] = value\n    return content_type, params_dict\n\n\ndef get_encoding_from_headers(headers):\n    \"\"\"Returns encodings from given HTTP Header Dict.\n\n    :param headers: dictionary to extract encoding from.\n    :rtype: str\n    \"\"\"\n\n    content_type = headers.get(\"content-type\")\n\n    if not content_type:\n        return None\n\n    content_type, params = _parse_content_type_header(content_type)\n\n    if \"charset\" in params:\n        return params[\"charset\"].strip(\"'\\\"\")\n\n    if \"text\" in content_type:\n        return \"ISO-8859-1\"\n\n    if \"application/json\" in content_type:\n        # Assume UTF-8 based on RFC 4627: https://www.ietf.org/rfc/rfc4627.txt since the charset was unset"
+    ]
+  },
+  "provenance": {
+    "source_repo": "psf/requests",
+    "source_commit": "79f2ec3acc4e24fef6e6ce31ad7b1d4e2f77be31",
+    "source_url": "https://github.com/psf/requests/commit/79f2ec3acc4e24fef6e6ce31ad7b1d4e2f77be31",
+    "direction": "forward",
+    "upstream_subject": "Grammar fix (#6133)",
+    "label_basis": "Real upstream commit that does not change behaviour; no comment expected."
+  }
+}

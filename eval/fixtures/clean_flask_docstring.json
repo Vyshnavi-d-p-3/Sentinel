@@ -1,0 +1,24 @@
+{
+  "pr_id": "clean_flask_docstring",
+  "repo": "pallets/flask",
+  "pr_number": 0,
+  "pr_title": "Fix misrendered docstring",
+  "is_clean": true,
+  "diff": "diff --git a/src/flask/config.py b/src/flask/config.py\nindex 7b6a137a..d4fc310f 100644\n--- a/src/flask/config.py\n+++ b/src/flask/config.py\n@@ -275,8 +275,9 @@ class Config(dict):\n     def from_mapping(\n         self, mapping: t.Optional[t.Mapping[str, t.Any]] = None, **kwargs: t.Any\n     ) -> bool:\n-        \"\"\"Updates the config like :meth:`update` ignoring items with non-upper\n-        keys.\n+        \"\"\"Updates the config like :meth:`update` ignoring items with\n+        non-upper keys.\n+\n         :return: Always returns ``True``.\n \n         .. versionadded:: 0.11\n",
+  "expected_comments": [],
+  "expected_no_comments": [],
+  "context_files": {
+    "src/flask/config.py": [
+      "# src/flask/config.py (module header, lines 1-40)\nimport errno\nimport json\nimport os\nimport types\nimport typing as t\n\nfrom werkzeug.utils import import_string\n\n\nclass ConfigAttribute:\n    \"\"\"Makes an attribute forward to the config\"\"\"\n\n    def __init__(self, name: str, get_converter: t.Optional[t.Callable] = None) -> None:\n        self.__name__ = name\n        self.get_converter = get_converter\n\n    def __get__(self, obj: t.Any, owner: t.Any = None) -> t.Any:\n        if obj is None:\n            return self\n        rv = obj.config[self.__name__]\n        if self.get_converter is not None:\n            rv = self.get_converter(rv)\n        return rv\n\n    def __set__(self, obj: t.Any, value: t.Any) -> None:\n        obj.config[self.__name__] = value\n\n\nclass Config(dict):\n    \"\"\"Works exactly like a dict but provides ways to fill it from files\n    or special dictionaries.  There are two common patterns to populate the\n    config.\n\n    Either you can fill the config from a config file::\n\n        app.config.from_pyfile('yourconfig.cfg')\n\n    Or alternatively you can define the configuration options in the\n    module that calls :meth:`from_object` or provide an import path to\n    a module that should be loaded.  It is also possible to tell it to",
+      "# src/flask/config.py (lines 215-273)\nYou should not use this function to load the actual configuration but\n        rather configuration defaults.  The actual config should be loaded\n        with :meth:`from_pyfile` and ideally from a location not within the\n        package because the package might be installed system wide.\n\n        See :ref:`config-dev-prod` for an example of class-based configuration\n        using :meth:`from_object`.\n\n        :param obj: an import name or object\n        \"\"\"\n        if isinstance(obj, str):\n            obj = import_string(obj)\n        for key in dir(obj):\n            if key.isupper():\n                self[key] = getattr(obj, key)\n\n    def from_file(\n        self,\n        filename: str,\n        load: t.Callable[[t.IO[t.Any]], t.Mapping],\n        silent: bool = False,\n    ) -> bool:\n        \"\"\"Update the values in the config from a file that is loaded\n        using the ``load`` parameter. The loaded data is passed to the\n        :meth:`from_mapping` method.\n\n        .. code-block:: python\n\n            import json\n            app.config.from_file(\"config.json\", load=json.load)\n\n            import toml\n            app.config.from_file(\"config.toml\", load=toml.load)\n\n        :param filename: The path to the data file. This can be an\n            absolute path or relative to the config root path.\n        :param load: A callable that takes a file handle and returns a\n            mapping of loaded data from the file.\n        :type load: ``Callable[[Reader], Mapping]`` where ``Reader``\n            implements a ``read`` method.\n        :param silent: Ignore the file if it doesn't exist.\n        :return: ``True`` if the file was loaded successfully.\n\n        .. versionadded:: 2.0\n        \"\"\"\n        filename = os.path.join(self.root_path, filename)\n\n        try:\n            with open(filename) as f:\n                obj = load(f)\n        except OSError as e:\n            if silent and e.errno in (errno.ENOENT, errno.EISDIR):\n                return False\n\n            e.strerror = f\"Unable to load configuration file ({e.strerror})\"\n            raise\n\n        return self.from_mapping(obj)"
+    ]
+  },
+  "provenance": {
+    "source_repo": "pallets/flask",
+    "source_commit": "746455d1038fd5479f396cbf2d19b48edfeb8290",
+    "source_url": "https://github.com/pallets/flask/commit/746455d1038fd5479f396cbf2d19b48edfeb8290",
+    "direction": "forward",
+    "upstream_subject": "Fix misrendered docstring",
+    "label_basis": "Real upstream commit that does not change behaviour; no comment expected."
+  }
+}

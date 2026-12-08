@@ -1,0 +1,32 @@
+{
+  "pr_id": "urllib3_socket_leak_on_connect_failure",
+  "repo": "urllib3/urllib3",
+  "pr_number": 0,
+  "pr_title": "Revert: Avoid socket leak if HTTPSConnection.connect() fails",
+  "is_clean": false,
+  "diff": "diff --git a/src/urllib3/connection.py b/src/urllib3/connection.py\nindex 4cc72bab..c53d3ca9 100644\n--- a/src/urllib3/connection.py\n+++ b/src/urllib3/connection.py\n@@ -447,16 +447,17 @@ class HTTPSConnection(HTTPConnection):\n         self._connecting_to_proxy = bool(self.proxy)\n \n         sock: Union[socket.socket, \"ssl.SSLSocket\"]\n-        self.sock = sock = self._new_conn()\n+        sock = self._new_conn()\n         hostname: str = self.host\n         tls_in_tls = False\n \n         if self._is_using_tunnel():\n             if self.tls_in_tls_required:\n-                self.sock = sock = self._connect_tls_proxy(hostname, sock)\n+                sock = self._connect_tls_proxy(hostname, sock)\n                 tls_in_tls = True\n \n             self._connecting_to_proxy = False\n+            self.sock = sock\n \n             # Calls self._set_hostport(), so self.host is\n             # self._tunnel_host below.\n",
+  "expected_comments": [
+    {
+      "file": "src/urllib3/connection.py",
+      "line": 450,
+      "category": "bug",
+      "severity": "medium",
+      "description": "The newly created socket is held only in a local until after the tunnel is established. If _connect_tls_proxy raises, self.sock is never assigned and the socket has no remaining reference that the connection's own close path can reach, so the file descriptor leaks for every failed proxy handshake. Assign self.sock as soon as the socket exists."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "src/urllib3/connection.py": [
+      "# src/urllib3/connection.py (module header, lines 1-40)\nimport datetime\nimport logging\nimport os\nimport re\nimport socket\nimport warnings\nfrom copy import copy\nfrom http.client import HTTPConnection as _HTTPConnection\nfrom http.client import HTTPException as HTTPException  # noqa: F401\nfrom socket import timeout as SocketTimeout\nfrom typing import (\n    IO,\n    TYPE_CHECKING,\n    Any,\n    Callable,\n    Iterable,\n    Mapping,\n    NamedTuple,\n    Optional,\n    Tuple,\n    Union,\n    cast,\n)\n\nif TYPE_CHECKING:\n    from typing_extensions import Literal\n\n    from .util.ssl_ import _TYPE_PEER_CERT_RET_DICT\n    from .util.ssltransport import SSLTransport\n\nfrom .util.timeout import _DEFAULT_TIMEOUT, _TYPE_TIMEOUT, Timeout\nfrom .util.util import to_bytes, to_str\n\ntry:  # Compiled with SSL?\n    import ssl\n\n    BaseSSLError = ssl.SSLError\nexcept (ImportError, AttributeError):\n    ssl = None  # type: ignore[assignment]",
+      "# src/urllib3/connection.py (lines 387-445)\nconnection._TYPE_SOCKET_OPTIONS\n        ] = HTTPConnection.default_socket_options,\n        proxy: Optional[str] = None,\n        proxy_config: Optional[ProxyConfig] = None,\n    ) -> None:\n\n        super().__init__(\n            host,\n            port=port,\n            timeout=timeout,\n            source_address=source_address,\n            blocksize=blocksize,\n            socket_options=socket_options,\n            proxy=proxy,\n            proxy_config=proxy_config,\n        )\n\n        self.key_file = key_file\n        self.cert_file = cert_file\n        self.key_password = key_password\n        self.ssl_context = ssl_context\n        self.server_hostname = server_hostname\n        self.ssl_version = None\n        self.ssl_minimum_version = None\n        self.ssl_maximum_version = None\n\n    def set_cert(\n        self,\n        key_file: Optional[str] = None,\n        cert_file: Optional[str] = None,\n        cert_reqs: Optional[Union[int, str]] = None,\n        key_password: Optional[str] = None,\n        ca_certs: Optional[str] = None,\n        assert_hostname: Union[None, str, \"Literal[False]\"] = None,\n        assert_fingerprint: Optional[str] = None,\n        ca_cert_dir: Optional[str] = None,\n        ca_cert_data: Union[None, str, bytes] = None,\n    ) -> None:\n        \"\"\"\n        This method should only be called once, before the connection is used.\n        \"\"\"\n        # If cert_reqs is not provided we'll assume CERT_REQUIRED unless we also\n        # have an SSLContext object in which case we'll use its verify_mode.\n        if cert_reqs is None:\n            if self.ssl_context is not None:\n                cert_reqs = self.ssl_context.verify_mode\n            else:\n                cert_reqs = resolve_cert_reqs(None)\n\n        self.key_file = key_file\n        self.cert_file = cert_file\n        self.cert_reqs = cert_reqs\n        self.key_password = key_password\n        self.assert_hostname = assert_hostname\n        self.assert_fingerprint = assert_fingerprint\n        self.ca_certs = ca_certs and os.path.expanduser(ca_certs)\n        self.ca_cert_dir = ca_cert_dir and os.path.expanduser(ca_cert_dir)\n        self.ca_cert_data = ca_cert_data"
+    ]
+  },
+  "provenance": {
+    "source_repo": "urllib3/urllib3",
+    "source_commit": "622aa69a1f65459232cadf7ff09f9a847d4c89b4",
+    "source_url": "https://github.com/urllib3/urllib3/commit/622aa69a1f65459232cadf7ff09f9a847d4c89b4",
+    "direction": "revert",
+    "upstream_subject": "Avoid socket leak if HTTPSConnection.connect() fails",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

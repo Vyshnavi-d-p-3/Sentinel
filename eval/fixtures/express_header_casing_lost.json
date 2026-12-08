@@ -1,0 +1,32 @@
+{
+  "pr_id": "express_header_casing_lost",
+  "repo": "expressjs/express",
+  "pr_number": 0,
+  "pr_title": "Revert: preserve casing of headers in res.header and res.set",
+  "is_clean": false,
+  "diff": "diff --git a/lib/response.js b/lib/response.js\nindex dcf8913a..8a89d8a1 100644\n--- a/lib/response.js\n+++ b/lib/response.js\n@@ -519,7 +519,8 @@ res.header = function(field, val){\n   if (2 == arguments.length) {\n     if (Array.isArray(val)) val = val.map(String);\n     else val = String(val);\n-    if ('content-type' == field.toLowerCase() && !/;\\s*charset\\s*=/.test(val)) {\n+    field = field.toLowerCase();\n+    if ('content-type' == field && !/;\\s*charset\\s*=/.test(val)) {\n       var charset = mime.charsets.lookup(val.split(';')[0]);\n       if (charset) val += '; charset=' + charset.toLowerCase();\n     }\n",
+  "expected_comments": [
+    {
+      "file": "lib/response.js",
+      "line": 522,
+      "category": "bug",
+      "severity": "low",
+      "description": "field is reassigned to its lowercased form so it can be compared against 'content-type', and the lowercased name is what gets sent. The comparison does need normalising, but normalise into a separate local so the header is emitted with the casing the caller chose."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "lib/response.js": [
+      "# lib/response.js (module header, lines 1-40)\n/**\n * Module dependencies.\n */\n\nvar http = require('http');\nvar path = require('path');\nvar mixin = require('utils-merge');\nvar escapeHtml = require('escape-html');\nvar sign = require('cookie-signature').sign;\nvar normalizeType = require('./utils').normalizeType;\nvar normalizeTypes = require('./utils').normalizeTypes;\nvar contentDisposition = require('./utils').contentDisposition;\nvar etag = require('./utils').etag;\nvar statusCodes = http.STATUS_CODES;\nvar cookie = require('cookie');\nvar send = require('send');\nvar basename = path.basename;\nvar extname = path.extname;\nvar mime = send.mime;\n\n/**\n * Response prototype.\n */\n\nvar res = module.exports = {\n  __proto__: http.ServerResponse.prototype\n};\n\n/**\n * Set status `code`.\n *\n * @param {Number} code\n * @return {ServerResponse}\n * @api public\n */\n\nres.status = function(code){\n  this.statusCode = code;\n  return this;\n};",
+      "# lib/response.js (lines 459-517)\nvar req = this.req;\n  var next = req.next;\n\n  var fn = obj.default;\n  if (fn) delete obj.default;\n  var keys = Object.keys(obj);\n\n  var key = req.accepts(keys);\n\n  this.vary(\"Accept\");\n\n  if (key) {\n    this.set('Content-Type', normalizeType(key).value);\n    obj[key](req, this, next);\n  } else if (fn) {\n    fn();\n  } else {\n    var err = new Error('Not Acceptable');\n    err.status = 406;\n    err.types = normalizeTypes(keys).map(function(o){ return o.value });\n    next(err);\n  }\n\n  return this;\n};\n\n/**\n * Set _Content-Disposition_ header to _attachment_ with optional `filename`.\n *\n * @param {String} filename\n * @return {ServerResponse}\n * @api public\n */\n\nres.attachment = function(filename){\n  if (filename) this.type(extname(filename));\n  this.set('Content-Disposition', contentDisposition(filename));\n  return this;\n};\n\n/**\n * Set header `field` to `val`, or pass\n * an object of header fields.\n *\n * Examples:\n *\n *    res.set('Foo', ['bar', 'baz']);\n *    res.set('Accept', 'application/json');\n *    res.set({ Accept: 'text/plain', 'X-API-Key': 'tobi' });\n *\n * Aliased as `res.header()`.\n *\n * @param {String|Object|Array} field\n * @param {String} val\n * @return {ServerResponse} for chaining\n * @api public\n */\n\nres.set ="
+    ]
+  },
+  "provenance": {
+    "source_repo": "expressjs/express",
+    "source_commit": "1536a2196e695523f991a5dab2d99d3702bd6007",
+    "source_url": "https://github.com/expressjs/express/commit/1536a2196e695523f991a5dab2d99d3702bd6007",
+    "direction": "revert",
+    "upstream_subject": "preserve casing of headers in res.header and res.set",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

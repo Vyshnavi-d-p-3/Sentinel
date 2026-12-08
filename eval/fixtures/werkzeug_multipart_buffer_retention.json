@@ -1,0 +1,32 @@
+{
+  "pr_id": "werkzeug_multipart_buffer_retention",
+  "repo": "pallets/werkzeug",
+  "pr_number": 0,
+  "pr_title": "Revert: Fix: slow multipart parsing for huge files with few CR/LF characters",
+  "is_clean": false,
+  "diff": "diff --git a/src/werkzeug/sansio/multipart.py b/src/werkzeug/sansio/multipart.py\nindex fc873537..380993af 100644\n--- a/src/werkzeug/sansio/multipart.py\n+++ b/src/werkzeug/sansio/multipart.py\n@@ -251,20 +251,12 @@ class MultipartDecoder:\n         else:\n             data_start = 0\n \n-        boundary = b\"--\" + self.boundary\n-\n-        if self.buffer.find(boundary) == -1:\n+        if self.buffer.find(b\"--\" + self.boundary) == -1:\n             # No complete boundary in the buffer, but there may be\n             # a partial boundary at the end. As the boundary\n             # starts with either a nl or cr find the earliest and\n             # return up to that as data.\n             data_end = del_index = self.last_newline(data[data_start:]) + data_start\n-            # If amount of data after last newline is far from\n-            # possible length of partial boundary, we should\n-            # assume that there is no partial boundary in the buffer\n-            # and return all pending data.\n-            if (len(data) - data_end) > len(b\"\\n\" + boundary):\n-                data_end = del_index = len(data)\n             more_data = True\n         else:\n             match = self.boundary_re.search(data)\n",
+  "expected_comments": [
+    {
+      "file": "src/werkzeug/sansio/multipart.py",
+      "line": 254,
+      "category": "performance",
+      "severity": "medium",
+      "description": "Two regressions on the upload hot path: the boundary bytes are rebuilt on every call instead of once, and the guard that releases the whole pending buffer when no partial boundary can possibly be present is gone. Without that guard, data past the last newline is retained and rescanned on each chunk, making an upload with few line breaks quadratic in its size."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "src/werkzeug/sansio/multipart.py": [
+      "# src/werkzeug/sansio/multipart.py (module header, lines 1-40)\nfrom __future__ import annotations\n\nimport re\nimport typing as t\nfrom dataclasses import dataclass\nfrom enum import auto\nfrom enum import Enum\n\nfrom ..datastructures import Headers\nfrom ..exceptions import RequestEntityTooLarge\nfrom ..http import parse_options_header\n\n\nclass Event:\n    pass\n\n\n@dataclass(frozen=True)\nclass Preamble(Event):\n    data: bytes\n\n\n@dataclass(frozen=True)\nclass Field(Event):\n    name: str\n    headers: Headers\n\n\n@dataclass(frozen=True)\nclass File(Event):\n    name: str\n    filename: str\n    headers: Headers\n\n\n@dataclass(frozen=True)\nclass Data(Event):\n    data: bytes\n    more_data: bool",
+      "# src/werkzeug/sansio/multipart.py (lines 191-249)\nname=name,\n                    )\n                else:\n                    event = Field(\n                        headers=headers,\n                        name=name,\n                    )\n                self.state = State.DATA_START\n                self._search_position = 0\n                self._parts_decoded += 1\n\n                if self.max_parts is not None and self._parts_decoded > self.max_parts:\n                    raise RequestEntityTooLarge()\n            else:\n                # Update the search start position to be equal to the\n                # current buffer length (already searched) minus a\n                # safe buffer for part of the search target.\n                self._search_position = max(0, len(self.buffer) - SEARCH_EXTRA_LENGTH)\n\n        elif self.state == State.DATA_START:\n            data, del_index, more_data = self._parse_data(self.buffer, start=True)\n            del self.buffer[:del_index]\n            event = Data(data=data, more_data=more_data)\n            if more_data:\n                self.state = State.DATA\n\n        elif self.state == State.DATA:\n            data, del_index, more_data = self._parse_data(self.buffer, start=False)\n            del self.buffer[:del_index]\n            if data or not more_data:\n                event = Data(data=data, more_data=more_data)\n\n        elif self.state == State.EPILOGUE and self.complete:\n            event = Epilogue(data=bytes(self.buffer))\n            del self.buffer[:]\n            self.state = State.COMPLETE\n\n        if self.complete and isinstance(event, NeedData):\n            raise ValueError(f\"Invalid form-data cannot parse beyond {self.state}\")\n\n        return event\n\n    def _parse_headers(self, data: bytes) -> Headers:\n        headers: list[tuple[str, str]] = []\n        # Merge the continued headers into one line\n        data = HEADER_CONTINUATION_RE.sub(b\" \", data)\n        # Now there is one header per line\n        for line in data.splitlines():\n            line = line.strip()\n\n            if line != b\"\":\n                name, _, value = line.decode().partition(\":\")\n                headers.append((name.strip(), value.strip()))\n        return Headers(headers)\n\n    def _parse_data(self, data: bytes, *, start: bool) -> tuple[bytes, int, bool]:\n        # Body parts must start with CRLF (or CR or LF)\n        if start:\n            match = LINE_BREAK_RE.match(data)"
+    ]
+  },
+  "provenance": {
+    "source_repo": "pallets/werkzeug",
+    "source_commit": "f2300208d5e2a5076cbbb4c2aad71096fd040ef9",
+    "source_url": "https://github.com/pallets/werkzeug/commit/f2300208d5e2a5076cbbb4c2aad71096fd040ef9",
+    "direction": "revert",
+    "upstream_subject": "Fix: slow multipart parsing for huge files with few CR/LF characters",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

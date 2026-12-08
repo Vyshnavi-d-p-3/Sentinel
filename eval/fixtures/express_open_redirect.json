@@ -1,0 +1,32 @@
+{
+  "pr_id": "express_open_redirect",
+  "repo": "expressjs/express",
+  "pr_number": 0,
+  "pr_title": "Revert: Prevent open redirect allow list bypass due to encodeurl",
+  "is_clean": false,
+  "diff": "diff --git a/lib/response.js b/lib/response.js\nindex f7c94d10..fede486c 100644\n--- a/lib/response.js\n+++ b/lib/response.js\n@@ -34,7 +34,6 @@ var extname = path.extname;\n var mime = send.mime;\n var resolve = path.resolve;\n var vary = require('vary');\n-var urlParse = require('url').parse;\n \n /**\n  * Response prototype.\n@@ -912,25 +911,8 @@ res.location = function location(url) {\n     loc = this.req.get('Referrer') || '/';\n   }\n \n-  var lowerLoc = loc.toLowerCase();\n-  var encodedUrl = encodeUrl(loc);\n-  if (lowerLoc.indexOf('https://') === 0 || lowerLoc.indexOf('http://') === 0) {\n-    try {\n-      var parsedUrl = urlParse(loc);\n-      var parsedEncodedUrl = urlParse(encodedUrl);\n-      // Because this can encode the host, check that we did not change the host\n-      if (parsedUrl.host !== parsedEncodedUrl.host) {\n-        // If the host changes after encodeUrl, return the original url\n-        return this.set('Location', loc);\n-      }\n-    } catch (e) {\n-      // If parse fails, return the original url\n-      return this.set('Location', loc);\n-    }\n-  }\n-\n   // set location\n-  return this.set('Location', encodedUrl);\n+  return this.set('Location', encodeUrl(loc));\n };\n \n /**\n",
+  "expected_comments": [
+    {
+      "file": "lib/response.js",
+      "line": 915,
+      "category": "security",
+      "severity": "critical",
+      "description": "res.location passes a caller-supplied URL straight through encodeUrl and sets it as the Location header. encodeUrl can rewrite the host portion, so a URL that passed an upstream allow-list check can resolve to a different host once encoded, producing an open redirect. The host must be compared before and after encoding."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "lib/response.js": [
+      "# lib/response.js (module header, lines 1-40)\n/*!\n * express\n * Copyright(c) 2009-2013 TJ Holowaychuk\n * Copyright(c) 2014-2015 Douglas Christopher Wilson\n * MIT Licensed\n */\n\n'use strict';\n\n/**\n * Module dependencies.\n * @private\n */\n\nvar Buffer = require('safe-buffer').Buffer\nvar contentDisposition = require('content-disposition');\nvar createError = require('http-errors')\nvar deprecate = require('depd')('express');\nvar encodeUrl = require('encodeurl');\nvar escapeHtml = require('escape-html');\nvar http = require('http');\nvar isAbsolute = require('./utils').isAbsolute;\nvar onFinished = require('on-finished');\nvar path = require('path');\nvar statuses = require('statuses')\nvar merge = require('utils-merge');\nvar sign = require('cookie-signature').sign;\nvar normalizeType = require('./utils').normalizeType;\nvar normalizeTypes = require('./utils').normalizeTypes;\nvar setCharset = require('./utils').setCharset;\nvar cookie = require('cookie');\nvar send = require('send');\nvar extname = path.extname;\nvar mime = send.mime;\nvar resolve = path.resolve;\nvar vary = require('vary');\n\n/**\n * Response prototype.\n * @public",
+      "# lib/response.js (lines 1-32)\n/*!\n * express\n * Copyright(c) 2009-2013 TJ Holowaychuk\n * Copyright(c) 2014-2015 Douglas Christopher Wilson\n * MIT Licensed\n */\n\n'use strict';\n\n/**\n * Module dependencies.\n * @private\n */\n\nvar Buffer = require('safe-buffer').Buffer\nvar contentDisposition = require('content-disposition');\nvar createError = require('http-errors')\nvar deprecate = require('depd')('express');\nvar encodeUrl = require('encodeurl');\nvar escapeHtml = require('escape-html');\nvar http = require('http');\nvar isAbsolute = require('./utils').isAbsolute;\nvar onFinished = require('on-finished');\nvar path = require('path');\nvar statuses = require('statuses')\nvar merge = require('utils-merge');\nvar sign = require('cookie-signature').sign;\nvar normalizeType = require('./utils').normalizeType;\nvar normalizeTypes = require('./utils').normalizeTypes;\nvar setCharset = require('./utils').setCharset;\nvar cookie = require('cookie');\nvar send = require('send');"
+    ]
+  },
+  "provenance": {
+    "source_repo": "expressjs/express",
+    "source_commit": "0867302ddbde0e9463d0564fea5861feb708c2dd",
+    "source_url": "https://github.com/expressjs/express/commit/0867302ddbde0e9463d0564fea5861feb708c2dd",
+    "direction": "revert",
+    "upstream_subject": "Prevent open redirect allow list bypass due to encodeurl",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}

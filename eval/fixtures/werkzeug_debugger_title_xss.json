@@ -1,0 +1,32 @@
+{
+  "pr_id": "werkzeug_debugger_title_xss",
+  "repo": "pallets/werkzeug",
+  "pr_number": 0,
+  "pr_title": "Revert: debugger escapes title",
+  "is_clean": false,
+  "diff": "diff --git a/src/werkzeug/debug/tbtools.py b/src/werkzeug/debug/tbtools.py\nindex c45f56ef..6eff7e1b 100644\n--- a/src/werkzeug/debug/tbtools.py\n+++ b/src/werkzeug/debug/tbtools.py\n@@ -327,7 +327,7 @@ class DebugTraceback:\n             \"evalex\": \"true\" if evalex else \"false\",\n             \"evalex_trusted\": \"true\" if evalex_trusted else \"false\",\n             \"console\": \"false\",\n-            \"title\": escape(exc_lines[0]),\n+            \"title\": exc_lines[0],\n             \"exception\": escape(\"\".join(exc_lines)),\n             \"exception_type\": escape(self._te.exc_type.__name__),\n             \"summary\": self.render_traceback_html(include_title=False),\n",
+  "expected_comments": [
+    {
+      "file": "src/werkzeug/debug/tbtools.py",
+      "line": 330,
+      "category": "security",
+      "severity": "high",
+      "description": "The exception summary is placed into the debugger page's title without escaping, while every neighbouring field is escaped. Exception text frequently contains request data, so this renders attacker-influenced content as raw HTML in the debugger page."
+    }
+  ],
+  "expected_no_comments": [],
+  "context_files": {
+    "src/werkzeug/debug/tbtools.py": [
+      "# src/werkzeug/debug/tbtools.py (module header, lines 1-40)\nfrom __future__ import annotations\n\nimport itertools\nimport linecache\nimport os\nimport re\nimport sys\nimport sysconfig\nimport traceback\nimport typing as t\n\nfrom markupsafe import escape\n\nfrom ..utils import cached_property\nfrom .console import Console\n\nHEADER = \"\"\"\\\n<!doctype html>\n<html lang=en>\n  <head>\n    <title>%(title)s // Werkzeug Debugger</title>\n    <link rel=\"stylesheet\" href=\"?__debugger__=yes&amp;cmd=resource&amp;f=style.css\">\n    <link rel=\"shortcut icon\"\n        href=\"?__debugger__=yes&amp;cmd=resource&amp;f=console.png\">\n    <script src=\"?__debugger__=yes&amp;cmd=resource&amp;f=debugger.js\"></script>\n    <script>\n      var CONSOLE_MODE = %(console)s,\n          EVALEX = %(evalex)s,\n          EVALEX_TRUSTED = %(evalex_trusted)s,\n          SECRET = \"%(secret)s\";\n    </script>\n  </head>\n  <body style=\"background-color: #fff\">\n    <div class=\"debugger\">\n\"\"\"\n\nFOOTER = \"\"\"\\\n      <div class=\"footer\">\n        Brought to you by <strong class=\"arthur\">DON'T PANIC</strong>, your\n        friendly Werkzeug powered traceback interpreter.",
+      "# src/werkzeug/debug/tbtools.py (lines 267-325)\nreturn [\n            f for _, te in self.all_tracebacks for f in te.stack  # type: ignore[misc]\n        ]\n\n    def render_traceback_text(self) -> str:\n        return \"\".join(self._te.format())\n\n    def render_traceback_html(self, include_title: bool = True) -> str:\n        library_frames = [f.is_library for f in self.all_frames]\n        mark_library = 0 < sum(library_frames) < len(library_frames)\n        rows = []\n\n        if not library_frames:\n            classes = \"traceback noframe-traceback\"\n        else:\n            classes = \"traceback\"\n\n            for msg, current in reversed(self.all_tracebacks):\n                row_parts = []\n\n                if msg is not None:\n                    row_parts.append(f'<li><div class=\"exc-divider\">{msg}:</div>')\n\n                for frame in current.stack:\n                    frame = t.cast(DebugFrameSummary, frame)\n                    info = f' title=\"{escape(frame.info)}\"' if frame.info else \"\"\n                    row_parts.append(f\"<li{info}>{frame.render_html(mark_library)}\")\n\n                rows.append(\"\\n\".join(row_parts))\n\n        is_syntax_error = issubclass(self._te.exc_type, SyntaxError)\n\n        if include_title:\n            if is_syntax_error:\n                title = \"Syntax Error\"\n            else:\n                title = \"Traceback <em>(most recent call last)</em>:\"\n        else:\n            title = \"\"\n\n        exc_full = escape(\"\".join(self._te.format_exception_only()))\n\n        if is_syntax_error:\n            description = f\"<pre class=syntaxerror>{exc_full}</pre>\"\n        else:\n            description = f\"<blockquote>{exc_full}</blockquote>\"\n\n        return SUMMARY_HTML % {\n            \"classes\": classes,\n            \"title\": f\"<h3>{title}</h3>\",\n            \"frames\": \"\\n\".join(rows),\n            \"description\": description,\n        }\n\n    def render_debugger_html(\n        self, evalex: bool, secret: str, evalex_trusted: bool\n    ) -> str:\n        exc_lines = list(self._te.format_exception_only())\n        plaintext = \"\".join(self._te.format())"
+    ]
+  },
+  "provenance": {
+    "source_repo": "pallets/werkzeug",
+    "source_commit": "7475264b7ec79c3a384929639e66a0c50cef6c29",
+    "source_url": "https://github.com/pallets/werkzeug/commit/7475264b7ec79c3a384929639e66a0c50cef6c29",
+    "direction": "revert",
+    "upstream_subject": "debugger escapes title",
+    "label_basis": "Diff is the inverse of the cited fix commit; the expected comment describes the defect that commit removed."
+  }
+}
