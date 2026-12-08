@@ -16,7 +16,7 @@ This is the **reference path** to ship the build document’s “public URLs” 
 
 - `DATABASE_URL` — same as above
 - `ENVIRONMENT=production`
-- `API_KEY` — long random string; mirror on the dashboard as `NEXT_PUBLIC_API_KEY` if you use browser-side calls
+- `API_KEY` — long random string; set the same value on the dashboard as `SENTINEL_API_KEY` (server-side only; never `NEXT_PUBLIC_*`, which Next inlines into the browser bundle)
 - `GITHUB_WEBHOOK_SECRET`, `GITHUB_APP_ID`, and private key for the GitHub App
 - `CORS_ORIGINS` — JSON list including your Vercel origin, e.g. `["https://your-app.vercel.app"]`
 - `LLM_MOCK_MODE=false` and real `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` as needed
@@ -30,9 +30,9 @@ This is the **reference path** to ship the build document’s “public URLs” 
 
 1. **Import** the `dashboard` folder as a Next.js app.
 2. **Environment variables**  
-   - `NEXT_PUBLIC_API_URL` — your **public** API origin, e.g. `https://api.yourdomain.com` (the UI calls this; CORS and rewrites use it).  
-   - Optional: `NEXT_PUBLIC_API_KEY` to match the backend `API_KEY`.
-3. The app uses **Next rewrites** (`next.config.mjs`) to proxy `/api/*` to `NEXT_PUBLIC_API_URL`. In production, either keep that URL as the same host behind a reverse proxy, or set `NEXT_PUBLIC_API_URL` to the FastAPI service URL.
+   - `API_URL` — the API origin the dashboard server calls, e.g. `https://api.yourdomain.com`. It is read server-side, so it may be a private address the browser cannot reach.  
+   - `SENTINEL_API_KEY` — must match the backend `API_KEY`. Read only on the dashboard server and attached by the proxy route; it never reaches the browser.
+3. The dashboard calls the backend through its own route handler at `/api/proxy/*` (`src/app/api/proxy/[...path]/route.ts`), which injects `SENTINEL_API_KEY` server-side. There are no Next rewrites: a rewrite cannot attach a secret, and the old `/health` rewrite was shadowed by the `/health` page, so that call was answered with HTML instead of JSON.
 
 4. **Build:** Vercel uses `next build` automatically; the Dockerfile’s `STANDALONE_BUILD=1` is for container deploys only.
 

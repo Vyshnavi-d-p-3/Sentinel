@@ -62,7 +62,7 @@ The Next.js UI **does not embed** the Python API. In dev, `next.config.mjs` **re
    - Terminal B: `cd dashboard && npm run dev`
 3. Confirm: `curl -sS http://127.0.0.1:8000/health` returns JSON.
 
-**Fix (API key):** If the backend has `API_KEY` set, the dashboard must send the same value: set `NEXT_PUBLIC_API_KEY` before `npm run dev` / Vercel build. Health is **not** key-protected; `/api/v1/*` **is** when `API_KEY` is set.
+**Fix (API key):** If the backend has `API_KEY` set, the dashboard must send the same value: set `SENTINEL_API_KEY` on the dashboard server before `npm run dev` / the Vercel build (it is server-side only, so it is not inlined into the browser bundle). Health is **not** key-protected; `/api/v1/*` **is** when `API_KEY` is set.
 
 **Fix (HTTPS deploy):** A dashboard on **https://** cannot call an **http://** API from the browser (mixed content). Terminate TLS in front of both, or proxy the API under the same origin.
 

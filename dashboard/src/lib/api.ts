@@ -14,12 +14,17 @@ export class ApiError extends Error {
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
 
-// API key — when ``NEXT_PUBLIC_API_KEY`` is configured, every request carries
-// it as ``X-API-Key``. Matches the backend's ``require_api_key`` dependency.
-// Note: Next.js inlines NEXT_PUBLIC_* at build time. For per-deployment secrets
-// without rebuilds, swap this for a runtime config endpoint or session cookie.
-const API_KEY: string | undefined =
-  typeof process !== "undefined" ? process.env.NEXT_PUBLIC_API_KEY : undefined;
+// Backend calls go through the server-side proxy at /api/proxy, which attaches
+// the API key from a server-only environment variable. The key must never be a
+// NEXT_PUBLIC_* value: Next inlines those into the browser bundle, which would
+// publish the key to every visitor.
+const PROXY_PREFIX = "/api/proxy";
+
+/** Route a backend path through the proxy; absolute URLs are left alone. */
+export function proxied(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${PROXY_PREFIX}${path.startsWith("/") ? path : `/${path}`}`;
+}
 
 const DEFAULT_FETCH_TIMEOUT_MS = 25_000;
 
@@ -31,19 +36,15 @@ export async function apiFetch<T>(
     ...JSON_HEADERS,
     ...((init.headers as Record<string, string>) || {}),
   };
-  if (API_KEY && !headers["X-API-Key"]) {
-    headers["X-API-Key"] = API_KEY;
-  }
-
   // Abort hung requests so the UI does not spin forever when the API is down.
   let signal = init.signal;
   if (!signal && typeof AbortSignal !== "undefined" && "timeout" in AbortSignal) {
     signal = AbortSignal.timeout(DEFAULT_FETCH_TIMEOUT_MS);
   }
 
-  // Relative paths hit the Next.js rewrite (see next.config.mjs) and get
-  // proxied to the backend. Absolute URLs bypass the proxy.
-  const resp = await fetch(path, {
+  // Relative paths go through the server-side proxy route, which injects the
+  // API key. Absolute URLs bypass it.
+  const resp = await fetch(proxied(path), {
     ...init,
     signal,
     headers,

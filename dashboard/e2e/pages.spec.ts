@@ -73,13 +73,22 @@ test("Navigation: sidebar links navigate without full reload", async ({ page }) 
   await expect(page.getByRole("heading", { name: "Eval", level: 1 })).toBeVisible();
 });
 
-test("Health check endpoint returns JSON", async ({ page }) => {
-  const resp = await page.request.get("/health");
+test("Health check goes through the proxy and returns JSON, not the /health page", async ({
+  page,
+}) => {
+  // /health is a dashboard page, so a rewrite on that path was shadowed by it
+  // and the health hook received HTML. Backend calls now use /api/proxy.
+  const resp = await page.request.get("/api/proxy/health");
   if (resp.ok()) {
+    expect(resp.headers()["content-type"] ?? "").toContain("application/json");
     const body = await resp.json();
     expect(body).toHaveProperty("status");
     expect(body).toHaveProperty("checks");
   }
+
+  // The page route must still render the dashboard page, not proxy to the API.
+  const pageResp = await page.request.get("/health");
+  expect(pageResp.headers()["content-type"] ?? "").toContain("text/html");
 });
 
 test("Error boundary: non-existent route shows error or redirects", async ({ page }) => {

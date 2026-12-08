@@ -9,8 +9,8 @@
 [![Next.js 14](https://img.shields.io/badge/Next.js-14-black.svg)](https://nextjs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-*A GitHub App that reviews pull requests using hybrid retrieval + LLM synthesis,*
-*backed by a 98-fixture eval harness with per-category P/R/F1, regression-gated in CI.*
+*A GitHub App that reviews pull requests through a four-stage agentic pipeline with*
+*hybrid retrieval, evaluated against 41 fixtures built from real open-source defects.*
 
 [Architecture](#architecture) · [Quick Start](#quick-start) · [Evaluation](#evaluation-methodology) · [Security](#security) · [Deployment](#deployment) · [Tech Stack](#tech-stack) · [Roadmap](#roadmap)
 
@@ -20,16 +20,34 @@
 
 ## The Problem
 
-The market is saturated with "AI code review" tools that are thin wrappers around a prompt. The hard part is not generating text—it is **knowing whether the system catches real issues** without fooling yourself.
+The market is saturated with "AI code review" tools that are thin wrappers around a
+prompt. The hard part is not generating text — it is **knowing whether the system
+catches real issues** without fooling yourself.
 
-Sentinel separates three concerns: (1) a production pipeline (webhook → retrieval → structured review → cost controls), (2) a fixed scoring harness (per-category P/R/F1, not LLM-as-judge), and (3) a curated eval dataset. The repo ships **98 realistic-style fixtures** with diffs attributed to five major OSS stacks (FastAPI, Next.js, Flask, LangChain, Express) covering security, bug, performance, and style categories, plus many intentionally **clean** PRs for false-positive testing. **Legacy** hand examples live in `eval/fixtures/legacy/`. For deployment and real-LLM baselines, see [`docs/PUBLISHING_AND_BENCHMARK.md`](docs/PUBLISHING_AND_BENCHMARK.md).
+Sentinel separates three concerns: a production pipeline (webhook → triage →
+per-file review → cross-reference → synthesis, with cost controls), a fixed
+scoring harness (per-category P/R/F1, not LLM-as-judge), and an evaluation corpus
+built from real defects.
+
+**The corpus is 41 fixtures whose diffs come verbatim from ten public repositories'
+git history** — flask, werkzeug, jinja, requests, urllib3, starlette, fastapi,
+express, body-parser, axios. The 22 labeled fixtures are real upstream fix commits
+applied in reverse, so the code under review contains the defect exactly as it
+existed before maintainers fixed it, and each label cites the fix commit that
+justifies it. The other 19 are real behaviour-preserving commits, there to measure
+false positives. Methodology, and an explicit list of what this corpus cannot tell
+you, are in [`eval/README.md`](eval/README.md).
+
+**No benchmark numbers are published here yet.** The repository ships the harness,
+the corpus and the gate; it does not ship a quality claim until a real-LLM run has
+been measured and committed. See [Evaluation Methodology](#evaluation-methodology).
 
 ## Key Design Decisions
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Retrieval | Hybrid BM25 + dense (pgvector) with RRF | BM25 catches exact identifiers; dense catches semantic similarity. Fusion outperforms either alone |
-| Evaluation | Human-readable labels + deterministic scorer (not LLM-as-judge) | 98 **realistic** fixture labels in CI; run `--no-mock` for a real-LLM baseline you can publish |
+| Evaluation | Reverted upstream fixes + deterministic scorer (not LLM-as-judge) | Each labeled defect is a real fix commit applied in reverse, so ground truth is the project's own fix rather than an opinion |
 | Cost control | Daily budgets + per-PR caps + circuit breaker | Production AI needs financial guardrails — one misconfigured repo shouldn't drain $500 |
 | Structured output | Pydantic v2 with JSON mode | Type-safe review comments enable automated scoring and consistent GitHub annotations |
 | CI gating | F1 regression threshold per category | Any prompt change that drops category F1 >5% fails the build |
@@ -77,7 +95,7 @@ Sentinel separates three concerns: (1) a production pipeline (webhook → retrie
 │  PostgreSQL 16   │  │  Eval Harness    │  │  Next.js 14      │
 │  + pgvector      │  │  (CI / manual)   │  │  Dashboard       │
 │                  │  │                  │  │  (standalone)    │
-│  repos           │  │  98 labeled PRs  │  │                  │
+│  repos           │  │  41 real-PR fix. │  │                  │
 │  reviews         │  │  P/R/F1 per cat  │  │  /reviews        │
 │  prompts         │  │  regression gate │  │  /eval /costs    │
 │  eval_runs       │  │  ΔF1 < 5%        │  │  /prompts        │
@@ -136,17 +154,38 @@ PR Diff
 
 ## Evaluation Methodology
 
-**CI default (`eval/fixtures/pr_*.json`):** 98 JSON fixtures **generated** by `eval/scripts/generate_realistic_fixtures.py` with hand-written expected comments across categories. The **mock LLM** in CI will not match all labels; the gate uses a **zero placeholder baseline** until you run a real-LLM eval and commit updated `eval/baselines/baseline.json`. That keeps CI green while you iterate; see `eval/README.md`.
+**The corpus.** 41 fixtures, every diff produced by `git diff` against a pinned
+commit in a public repository. 22 carry labels, 19 are clean. Labeled fixtures are
+real fix commits applied in reverse (`git diff SHA SHA^`), so the reviewed code
+contains the defect as it actually shipped, and `provenance.source_url` cites the
+fix that justifies the label. `build_corpus.py` refuses to emit a fixture whose
+labeled line is not present on the new side of its own diff.
 
-**Legacy hand examples (`eval/fixtures/legacy/`):** Small rubric examples (not in the main `pr_*.json` set).
+**Scoring.** Per-category precision, recall and F1 in two modes — strict (file,
+category, and line within tolerance) and soft (line ignored) — plus clean-PR
+false-positive rate and confidence calibration. Only `security`, `bug` and
+`performance` are labeled; whether a diff deserves a style note is house
+convention, not ground truth, so inventing those labels would inflate the score
+without evidence. Categories with fewer than `--min-support` labels are reported
+but not gated, because F1 over one or two examples is noise.
 
-**Scoring:** Per-category precision, recall, and F1; strict match requires file path, category, and line within tolerance (see `eval/scripts/scoring.py`). Soft and clean-PR metrics are reported alongside.
+**Two gates, measuring different things.** The mock gate runs on every build and
+guards the pipeline's shape; the mock gateway comments on every file it reviews,
+so its numbers describe the stub, not review quality. The real-LLM gate runs when
+`ANTHROPIC_API_KEY` is set and guards quality. The runner refuses to score a mock
+run against a real-LLM baseline, or against a placeholder baseline at all — the
+previous all-zero baseline meant no run could ever fail, since no F1 drops below
+zero.
 
-**CI gate:** A prompt or pipeline change that drops strict per-category F1 by more than the threshold against `eval/baselines/baseline.json` fails the build (`eval.yml`).
+**Verified behaviour:** with the pipeline deliberately broken so no file is
+reviewed, the gate reports per-category regressions and exits 2; restored, it
+exits 0.
 
-**Ablation:** Optional pass with retrieval disabled (`StaticContextRetriever`) to attribute lift to hybrid retrieval—surfaced on `/eval` when results exist.
-
-**Real LLM / custom labels:** Run `python eval/scripts/eval_runner.py --no-mock` with provider keys, or add fixtures under `eval/fixtures/` following `eval/scripts/labeling_rubric.md`. That is the path to defensible F1 on non-synthetic data. Operational checklist: [`docs/PUBLISHING_AND_BENCHMARK.md`](docs/PUBLISHING_AND_BENCHMARK.md).
+**What this corpus cannot tell you** — reverted fixes are not a random sample of
+review-worthy code, clean fixtures skew toward documentation and typing changes,
+22 labels is small, and a single annotator wrote both the labels and the system.
+The full list is in [`eval/README.md`](eval/README.md), and it should be read
+before anyone quotes a number from here.
 
 ## Quick Start
 
@@ -279,8 +318,9 @@ sentinel/
 │   └── Dockerfile
 ├── loadtests/                      # Locust webhook load test (see README)
 ├── eval/
-│   ├── fixtures/                   # 98 CI JSON fixtures + legacy/ hand examples
-│   └── scripts/                    # eval_runner.py, scoring.py, ablation.py
+│   ├── corpus/manifest.json        # pinned commits + labels (the source of truth)
+│   ├── fixtures/                   # 41 generated fixtures + legacy/ hand examples
+│   └── scripts/                    # build_corpus.py, eval_runner.py, scoring.py, ablation.py
 ├── docs/
 ├── docker-compose.yml              # db + backend + dashboard
 ├── .env.example
@@ -320,7 +360,10 @@ sentinel/
 - [x] Alembic migrations
 - [x] Structured JSON logging + request correlation
 - [x] Operator docs (SECURITY, CONTRIBUTING, .env.example)
-- [x] Eval dataset — 98 **realistic** JSON fixtures (`eval/scripts/generate_realistic_fixtures.py`; legacy rubric in `eval/fixtures/legacy/`)
+- [x] Eval dataset — 41 fixtures built from real upstream commits (`eval/scripts/build_corpus.py`; legacy rubric in `eval/fixtures/legacy/`)
+- [x] Regression gate that can actually fail — model-class checks, minimum per-category support, clean-PR FP guard
+- [ ] Published quality numbers — needs one `--no-mock` run committed as `eval/baselines/baseline.json`
+- [ ] Second annotator on a held-out slice before any accuracy claim
 - [x] Webhook load tests (Locust) — [`loadtests/README.md`](loadtests/README.md)
 - [x] Deploy: documented path (Neon/Supabase + Railway/Fly + Vercel) — [`docs/DEPLOY.md`](docs/DEPLOY.md)
 - [x] Blog + demo: publishable **drafts** in-repo — [`docs/BLOG_DRAFT.md`](docs/BLOG_DRAFT.md), [`docs/VIDEO_OUTLINE.md`](docs/VIDEO_OUTLINE.md) (record & post externally)

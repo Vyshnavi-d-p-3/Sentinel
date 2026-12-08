@@ -40,6 +40,9 @@ coverage/
 
 # Eval artifacts (keep fixtures, drop runtime outputs)
 eval/results.json
+eval/results.mock.json
+# Upstream clones used by eval/scripts/build_corpus.py
+eval/corpus/.cache/
 eval/ablation_results.json
 eval/runs/
 

@@ -6,6 +6,75 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### 2026-12-08 — honest evaluation and multi-worker hardening
+
+#### Changed — evaluation
+
+- **Replaced the fixture set with 41 fixtures built from real open-source history.**
+  The previous 98 were generated: 73 came from a `range(73)` loop emitting the same
+  two-line comment edit, and four had diffs indented before their `+`/`-` markers so
+  the parser saw zero changed lines. Every new diff is verbatim `git diff` output
+  against a pinned commit in one of ten public repositories. The 22 labeled fixtures
+  are real fix commits applied in reverse, each citing the fix that justifies its
+  label; 19 are real behaviour-preserving commits for false-positive measurement.
+- **Added `eval/scripts/build_corpus.py` and `eval/corpus/manifest.json`.** The corpus
+  is reproducible from upstream git history, and the builder refuses to emit a fixture
+  whose labeled line is not on the new side of its own diff. `--verify` re-derives and
+  compares against what is committed.
+- **Removed `generate_realistic_fixtures.py` and `generate_synthetic_fixtures.py`.** The
+  latter derived labels from the same hash function the mock gateway used to pick
+  categories, so any eval run against it would have scored itself.
+- **Stopped labeling `style` and `suggestion`.** Both are still scored and reported, but
+  ground truth for them would have to be invented.
+
+#### Fixed — the regression gate could not fail
+
+- `eval/baselines/baseline.json` held all zeros with `model: pending_real_run`, and no
+  F1 can drop below zero. The gate now refuses a placeholder baseline, refuses to
+  compare a mock run against a real-LLM baseline or the reverse, and fails on a missing
+  baseline unless `--save-baseline` is passed deliberately.
+- Added `--min-support` (default 5): categories with fewer labeled examples are reported
+  but not gated, because F1 over one or two labels is noise.
+- The clean-PR false-positive rate is now gated alongside per-category F1.
+- Split the gates: `baseline.mock.json` guards pipeline shape on every build;
+  `baseline.json` guards quality and runs when `ANTHROPIC_API_KEY` is set.
+- `consistency_check.py` now fails on diffs with no changed lines or with indentation
+  before the `+`/`-` marker.
+
+#### Fixed — production correctness
+
+- **Per-repo settings are enforced.** `auto_review`, `daily_token_budget` and
+  `per_pr_token_cap` were editable from the dashboard and read by nothing; the webhook
+  path now loads them and passes `RepoLimits` into the orchestrator.
+- **The daily budget resets daily.** It was a single counter cleared by a `reset_daily()`
+  with no caller, so it only reset when the process restarted. Usage is keyed by UTC date.
+- **Token counts come from the provider.** Cost was derived from `len(text)//4` split
+  72/28. The gateway reads usage from the Anthropic and OpenAI responses, including cache
+  tokens, and carries a `tokens_estimated` flag for the cases where it cannot.
+- **Dashboard API key no longer ships to the browser.** It was read from
+  `NEXT_PUBLIC_API_KEY`, which Next inlines into the client bundle. Calls now route
+  through a server-side handler at `/api/proxy/*` that attaches `SENTINEL_API_KEY`.
+- **`/health` hook was receiving HTML.** The `/health` rewrite was shadowed by the
+  `/health` page. Removed both rewrites in favour of the proxy route.
+
+#### Added — multi-worker support
+
+- `PostgresGuardStore`: daily spend summed from `cost_ledger`, circuit-breaker events in
+  a new `guard_failures` table, so replicas share one budget and one breaker.
+- `PostgresDeliveryStore`: webhook deliveries claimed by INSERT against the
+  `webhook_deliveries` primary key. `claim()` replaces the `has_seen()`/`mark_seen()`
+  pair, which left a window for two workers to both run the same delivery.
+- Alembic migration `0002_guard_and_delivery`.
+
+#### Added — tests
+
+Backend unit tests 124 → 174. New coverage for the LLM gateway (retry → fallback → raise,
+usage extraction, prompt caps), the GitHub client (batch review and per-comment fallback),
+pricing, atomic delivery claims, cost-guard day rollover and per-repo limits, and the
+regression gate's own failure modes.
+
+### Earlier unreleased work
+
 - **Eval:** Replaced 100 mock-aligned `synth_pr_*.json` fixtures with 98 realistic `pr_*.json` files from `eval/scripts/generate_realistic_fixtures.py`; `is_clean` supported in fixtures; placeholder `eval/baselines/baseline.json` for CI gate. GitHub client posts inline comments via batch PR Review API with fallback. Added deploy templates (`Procfile`, `fly.toml`, `vercel.json`), `docs/GITHUB_APP_SETUP.md`, and expanded Playwright coverage (`e2e/pages.spec.ts`).
 
 ### 2026-04-24

@@ -102,6 +102,20 @@ const MOCK_REVIEW_LIST = { reviews: [], total: 0, page: 1, per_page: 20 };
  * Stub backend routes so E2E does not need a live API. Safe to call once per test.
  */
 export async function installDashboardApiStubs(page: Page) {
+  // Backend calls are routed through the dashboard's own /api/proxy handler, so
+  // these globs match the proxied URLs too.
+  await page.route("**/api/proxy/health", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        status: "healthy",
+        version: "0.1.0",
+        environment: "test",
+        checks: { database: "ok", llm_gateway: "mock", embeddings_index: "ready" },
+      }),
+    });
+  });
   await page.route("**/api/v1/config/**", async (route) => {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(MOCK_CONFIG) });
   });

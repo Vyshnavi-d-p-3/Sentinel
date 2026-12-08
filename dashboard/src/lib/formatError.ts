@@ -41,7 +41,7 @@ function toneForStatus(status: number): FormattedErrorTone {
 
 function hintForStatus(status: number): string | undefined {
   if (status === 401 || status === 403) {
-    return "If the API is key-protected, set NEXT_PUBLIC_API_KEY to match the backend API_KEY.";
+    return "If the API is key-protected, set SENTINEL_API_KEY to match the backend API_KEY.";
   }
   if (status === 429) {
     return "Wait a moment and retry, or adjust rate limits if you operate the service.";

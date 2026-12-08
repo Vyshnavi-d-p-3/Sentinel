@@ -31,10 +31,11 @@ export default function HomePage() {
       <Callout variant="security" title="Operate this dashboard securely">
         <p>
           Serve the UI over HTTPS in production, restrict network access to the API,
-          and enable backend <code className="text-info">API_KEY</code> plus{" "}
-          <code className="text-info">NEXT_PUBLIC_API_KEY</code> only when both ends
-          stay private to your team. This UI is read-oriented but can expose metrics
-          about repos and spend — treat access like admin tooling.
+          and set backend <code className="text-info">API_KEY</code> plus{" "}
+          <code className="text-info">SENTINEL_API_KEY</code> on the dashboard server.
+          The key is attached by the server-side proxy route and never reaches the
+          browser. This UI is read-oriented but can expose metrics about repos and
+          spend — treat access like admin tooling.
         </p>
       </Callout>
 
