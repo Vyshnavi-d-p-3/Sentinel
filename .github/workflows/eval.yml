@@ -24,6 +24,8 @@ jobs:
     env:
       LLM_MOCK_MODE: "true"
       DB_AUTO_CREATE_TABLES: "false"
+      DATABASE_URL: "postgresql+asyncpg://unused:unused@127.0.0.1:5432/unused"
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,13 +39,32 @@ jobs:
       - name: Validate fixture schema
         run: python eval/scripts/consistency_check.py --fixtures eval/fixtures
 
-      - name: Run evaluation harness with regression gate
+      # The mock gate is a plumbing guard: it proves the pipeline still produces
+      # the same deterministic output end to end. It says nothing about review
+      # quality. The quality gate is the --no-mock job below, which runs only
+      # when a provider key is configured.
+      - name: Mock-pipeline regression gate
+        run: |
+          python eval/scripts/eval_runner.py \
+            --fixtures eval/fixtures \
+            --baseline eval/baselines/baseline.mock.json \
+            --output eval/results.mock.json \
+            --threshold 0.05 \
+            --min-support 5 \
+            --gate
+
+      - name: Real-LLM quality gate
+        if: ${{ env.ANTHROPIC_API_KEY != '' }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           python eval/scripts/eval_runner.py \
             --fixtures eval/fixtures \
             --baseline eval/baselines/baseline.json \
             --output eval/results.json \
             --threshold 0.05 \
+            --min-support 5 \
+            --no-mock \
             --gate
 
       - name: Upload eval results
@@ -52,5 +73,7 @@ jobs:
         with:
           name: eval-results
           path: |
+            eval/results.mock.json
             eval/results.json
+            eval/baselines/baseline.mock.json
             eval/baselines/baseline.json

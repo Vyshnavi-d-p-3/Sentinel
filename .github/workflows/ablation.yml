@@ -29,6 +29,7 @@ jobs:
     env:
       LLM_MOCK_MODE: "true"
       DB_AUTO_CREATE_TABLES: "false"
+      DATABASE_URL: "postgresql+asyncpg://unused:unused@127.0.0.1:5432/unused"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
