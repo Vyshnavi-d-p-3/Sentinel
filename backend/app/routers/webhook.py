@@ -13,12 +13,13 @@ from fastapi import APIRouter, Header, HTTPException, Request
 
 from app.config import settings
 from app.core.database import async_session
-from app.core.idempotency import delivery_cache
+from app.core.idempotency import PostgresDeliveryStore
 from app.core.rate_limit import limiter
 from app.core.security import verify_webhook_signature
 from app.models.database import Repo
 from app.prompts.review_prompts import review_prompt_template_hash
 from app.retrieval.hybrid import HybridRetriever
+from app.services.cost_guard import CostGuard, CostGuardConfig, PostgresGuardStore, RepoLimits
 from app.services.feedback_tracker import (
     parse_pull_request_review_comment_event,
     parse_pull_request_review_event,
@@ -39,7 +40,14 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 # Live path: BM25/dense retrieval is wired against the real DB session factory.
 _retriever = HybridRetriever(session_factory=async_session)
-_orchestrator = ReviewOrchestrator(retriever=_retriever)
+# Guard counters and delivery claims are database-backed on the live path so a
+# deployment with more than one worker shares one budget and one dedupe set.
+_guard_config = CostGuardConfig.from_settings()
+_orchestrator = ReviewOrchestrator(
+    retriever=_retriever,
+    cost_guard=CostGuard(_guard_config, store=PostgresGuardStore(async_session)),
+)
+delivery_store = PostgresDeliveryStore(async_session)
 
 
 async def _fetch_diff(diff_url: str, token: str | None) -> str:
@@ -107,6 +115,8 @@ async def _run_review_from_payload(payload: dict[str, Any]) -> None:
             )
             await session.commit()
             repo_uuid = repo.id
+            auto_review = bool(repo.auto_review)
+            repo_limits = RepoLimits.from_repo(repo, _guard_config)
         except Exception:
             await session.rollback()
             logger.exception("Failed to upsert repo for PR #%s", pr_number)
@@ -114,11 +124,18 @@ async def _run_review_from_payload(payload: dict[str, Any]) -> None:
 
     if repo_uuid is None:
         return
+
+    # Per-repo settings are operator-editable from the dashboard, so they are
+    # read here rather than assumed from process-wide config.
+    if not auto_review:
+        logger.info("PR #%s: auto-review disabled for %s; skipping", pr_number, full_name)
+        return
     orch, reason = await _orchestrator.review_pr(
         repo_id=str(repo_uuid),
         pr_number=pr_number,
         raw_diff=raw_diff,
         pr_title=pr_title,
+        limits=repo_limits,
     )
 
     async with async_session() as session:
@@ -255,20 +272,18 @@ async def github_webhook(
     if not verify_webhook_signature(payload, x_hub_signature_256):
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
-    # Idempotency: if this delivery has been processed before, ack with 200 and
-    # do nothing. We mark *after* the JSON parse succeeds so a malformed retry
-    # doesn't poison the cache.
-    if x_github_delivery and delivery_cache.has_seen(x_github_delivery):
-        logger.info("Duplicate delivery %s — skipping", x_github_delivery)
-        return {"status": "duplicate", "delivery": x_github_delivery}
-
     try:
         body = await request.json()
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
 
-    if x_github_delivery:
-        delivery_cache.mark_seen(x_github_delivery)
+    # Idempotency: claiming is a single atomic operation. Checking and then
+    # marking leaves a window where two concurrent deliveries both see "unseen"
+    # and both run the pipeline. The claim happens after the JSON parse so a
+    # malformed retry does not consume the id.
+    if not await delivery_store.claim(x_github_delivery or "", x_github_event):
+        logger.info("Duplicate delivery %s — skipping", x_github_delivery)
+        return {"status": "duplicate", "delivery": x_github_delivery}
 
     if x_github_event == "pull_request":
         action = body.get("action")

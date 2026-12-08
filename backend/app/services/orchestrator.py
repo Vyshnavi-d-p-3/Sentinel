@@ -18,7 +18,6 @@ import logging
 import time
 from dataclasses import dataclass
 
-from app.config import settings
 from app.models.review_output import (
     CrossReferenceOutput,
     FileReviewOutput,
@@ -40,11 +39,11 @@ from app.prompts.review_prompts import (
     review_prompt_template_hash,
 )
 from app.retrieval.hybrid import HybridRetriever
-from app.services.cost_guard import CostGuard, CostGuardConfig
+from app.services.cost_guard import CostGuard, CostGuardConfig, RepoLimits
 from app.services.diff_parser import DiffParser, FileChange, ParsedDiff
 from app.services.llm_gateway import LLMGateway, LLMGatewayError
 from app.services.orchestrator_types import OrchestratorResult, PipelineStepUsage
-from app.services.pricing import estimate_llm_cost_usd, split_estimated_tokens
+from app.services.pricing import estimate_llm_cost_usd
 
 logger = logging.getLogger(__name__)
 
@@ -74,14 +73,7 @@ class ReviewOrchestrator:
         retriever: HybridRetriever | None = None,
     ):
         self.diff_parser = diff_parser or DiffParser()
-        self.cost_guard = cost_guard or CostGuard(
-            CostGuardConfig(
-                daily_token_budget=int(settings.daily_token_budget),
-                per_pr_token_cap=int(settings.per_pr_token_cap),
-                circuit_breaker_threshold=int(settings.circuit_breaker_threshold),
-                circuit_breaker_window_sec=int(settings.circuit_breaker_window_sec),
-            )
-        )
+        self.cost_guard = cost_guard or CostGuard(CostGuardConfig.from_settings())
         self.llm_gateway = llm_gateway or LLMGateway()
         # Retrieval is optional. If no retriever is wired (e.g. unit tests with
         # no DB), step 2 falls back to diff-only context.
@@ -95,9 +87,14 @@ class ReviewOrchestrator:
         pr_number: int,
         raw_diff: str,
         pr_title: str = "",
+        limits: RepoLimits | None = None,
     ) -> tuple[OrchestratorResult | None, str | None]:
         """
         Run the full agentic pipeline.
+
+        ``limits`` carries this repo's own token budgets as configured from the
+        dashboard. When omitted the guard falls back to the process-wide
+        settings.
 
         Returns ``(result, None)`` on success or ``(None, reason)`` if skipped/failed.
         """
@@ -109,7 +106,9 @@ class ReviewOrchestrator:
         if not parsed.files or not parsed.has_code_changes:
             return None, "no code changes in diff (or empty diff)"
 
-        allowed, reason = self.cost_guard.can_review(repo_id, self._estimate_tokens(parsed, raw_diff))
+        allowed, reason = await self.cost_guard.can_review(
+            repo_id, self._estimate_tokens(parsed, raw_diff), limits
+        )
         if not allowed:
             logger.warning("PR #%s: skipped — %s", pr_number, reason)
             return None, reason
@@ -125,7 +124,7 @@ class ReviewOrchestrator:
         step_usages.append(triage.usage)
         timings["triage_ms"] = triage.usage.latency_ms
         if triage.error:
-            self.cost_guard.record_failure()
+            await self.cost_guard.record_failure(repo_id)
             return None, f"triage failed: {triage.error}"
 
         triage_report: TriageReport = triage.output  # type: ignore[assignment]
@@ -192,7 +191,7 @@ class ReviewOrchestrator:
         step_usages.append(synthesis_outcome.usage)
         timings["synthesis_ms"] = synthesis_outcome.usage.latency_ms
         if synthesis_outcome.error or synthesis_outcome.output is None:
-            self.cost_guard.record_failure()
+            await self.cost_guard.record_failure(repo_id)
             return None, f"synthesis failed: {synthesis_outcome.error}"
         synthesis: ReviewSynthesis = synthesis_outcome.output  # type: ignore[assignment]
 
@@ -202,7 +201,7 @@ class ReviewOrchestrator:
         total_tokens = total_input + total_output
         elapsed_ms = int((time.monotonic() - start) * 1000)
 
-        self.cost_guard.record_usage(repo_id, total_tokens)
+        await self.cost_guard.record_usage(repo_id, total_tokens)
 
         final_output = ReviewOutput(
             summary=synthesis.summary,
@@ -387,7 +386,7 @@ class ReviewOrchestrator:
         """Wrap one LLM call: time it, split tokens for pricing, build a usage row."""
         started = time.monotonic()
         try:
-            output, est_tokens, model_version = await self.llm_gateway.generate(
+            output, llm_usage, model_version = await self.llm_gateway.generate(
                 system_prompt,
                 user_prompt,
                 schema,
@@ -406,15 +405,19 @@ class ReviewOrchestrator:
             return _StepOutcome(output=None, usage=usage, error=str(exc))
 
         elapsed = int((time.monotonic() - started) * 1000)
-        in_tok, out_tok = split_estimated_tokens(est_tokens)
-        cost = estimate_llm_cost_usd(model_version, in_tok, out_tok)
+        cost = estimate_llm_cost_usd(
+            model_version, llm_usage.input_tokens, llm_usage.output_tokens
+        )
         usage = PipelineStepUsage(
             step=step,
             model_version=model_version,
-            input_tokens=in_tok,
-            output_tokens=out_tok,
+            input_tokens=llm_usage.input_tokens,
+            output_tokens=llm_usage.output_tokens,
             cost_usd=cost,
             latency_ms=elapsed,
+            cache_read_tokens=llm_usage.cache_read_tokens,
+            cache_write_tokens=llm_usage.cache_write_tokens,
+            tokens_estimated=llm_usage.estimated,
         )
         return _StepOutcome(output=output, usage=usage)
 

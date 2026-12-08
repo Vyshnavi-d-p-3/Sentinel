@@ -11,6 +11,11 @@ import os
 
 os.environ.setdefault("LLM_MOCK_MODE", "true")
 
+from app.services.cost_guard import (  # noqa: E402
+    CostGuard,
+    CostGuardConfig,
+    RepoLimits,
+)
 from app.services.orchestrator import ReviewOrchestrator  # noqa: E402
 
 MULTI_FILE_DIFF = """diff --git a/src/auth.py b/src/auth.py
@@ -106,3 +111,47 @@ def test_pipeline_returns_skip_reason_for_empty_diff():
     ))
     assert result is None
     assert reason is not None
+
+
+class TestPerRepoLimits:
+    """
+    Per-repo budgets are operator-editable from the dashboard, so the pipeline
+    has to honour the limits it is handed rather than process-wide settings.
+    """
+
+    def test_tight_per_pr_cap_skips_the_review(self):
+        orch = ReviewOrchestrator(cost_guard=CostGuard(CostGuardConfig()))
+        result, reason = _run(orch.review_pr(
+            repo_id="limits-1",
+            pr_number=1,
+            raw_diff=MULTI_FILE_DIFF,
+            pr_title="t",
+            limits=RepoLimits(daily_token_budget=100_000, per_pr_token_cap=1),
+        ))
+        assert result is None
+        assert "cap" in (reason or "").lower()
+
+    def test_generous_limits_allow_the_review(self):
+        orch = ReviewOrchestrator(cost_guard=CostGuard(CostGuardConfig()))
+        result, reason = _run(orch.review_pr(
+            repo_id="limits-2",
+            pr_number=1,
+            raw_diff=MULTI_FILE_DIFF,
+            pr_title="t",
+            limits=RepoLimits(daily_token_budget=10_000_000, per_pr_token_cap=1_000_000),
+        ))
+        assert result is not None, reason
+
+    def test_exhausted_daily_budget_skips_the_review(self):
+        guard = CostGuard(CostGuardConfig())
+        _run(guard.record_usage("limits-3", 9_999))
+        orch = ReviewOrchestrator(cost_guard=guard)
+        result, reason = _run(orch.review_pr(
+            repo_id="limits-3",
+            pr_number=1,
+            raw_diff=MULTI_FILE_DIFF,
+            pr_title="t",
+            limits=RepoLimits(daily_token_budget=10_000, per_pr_token_cap=1_000_000),
+        ))
+        assert result is None
+        assert "budget" in (reason or "").lower()

@@ -20,6 +20,10 @@ class PipelineStepUsage:
     latency_ms: int
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
+    # False when the provider reported its own usage. True when no usage block
+    # came back and the counts are a character heuristic — anything that shows
+    # these numbers as money should say which one it is.
+    tokens_estimated: bool = True
 
 
 @dataclass(frozen=True)

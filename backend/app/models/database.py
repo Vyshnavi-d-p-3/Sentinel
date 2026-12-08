@@ -171,6 +171,45 @@ class ReviewFeedback(Base):
     )
 
 
+class GuardFailure(Base):
+    """
+    One pipeline failure, used by the cost guard's circuit breaker.
+
+    Stored rather than kept in process memory so that several workers trip the
+    same breaker instead of each tolerating the full failure threshold alone.
+    """
+
+    __tablename__ = "guard_failures"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    repo_id = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=utc_now_naive)
+
+    __table_args__ = (
+        Index("ix_guard_failures_repo_created", "repo_id", "created_at"),
+    )
+
+
+class WebhookDelivery(Base):
+    """
+    Claimed GitHub webhook delivery ids.
+
+    The primary key is the delivery id itself, so claiming a delivery is a
+    single INSERT: whichever replica wins the insert runs the review and every
+    other one sees a conflict and acknowledges without re-running the pipeline.
+    """
+
+    __tablename__ = "webhook_deliveries"
+
+    delivery_id = Column(Text, primary_key=True)
+    event = Column(Text)
+    created_at = Column(DateTime, nullable=False, default=utc_now_naive)
+
+    __table_args__ = (
+        Index("ix_webhook_deliveries_created", "created_at"),
+    )
+
+
 class RepoEmbedding(Base):
     __tablename__ = "repo_embeddings"
 
@@ -181,7 +220,9 @@ class RepoEmbedding(Base):
     chunk_text = Column(Text, nullable=False)
     start_line = Column(Integer)
     end_line = Column(Integer)
-    embedding: Vector = Column(Vector(1024))
+    # SQLAlchemy's Column descriptor and pgvector's Vector type do not line up
+    # for mypy; the runtime behaviour is correct.
+    embedding: Vector = Column(Vector(1024))  # type: ignore[assignment]
     # ``ts_content`` is maintained by Postgres so BM25 search needs no triggers.
     ts_content = Column(
         TSVECTOR,

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from dataclasses import dataclass
 from typing import TypeVar
 
 from pydantic import BaseModel
@@ -39,6 +40,36 @@ class LLMGatewayError(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class LLMUsage:
+    """
+    Token accounting for one LLM call.
+
+    ``estimated`` is True only when the provider gave us no usage block and we
+    fell back to a character heuristic. Anything downstream that reports cost
+    should surface that distinction rather than presenting a guess as a measurement.
+    """
+
+    input_tokens: int
+    output_tokens: int
+    estimated: bool
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+
+    @property
+    def total_tokens(self) -> int:
+        return self.input_tokens + self.output_tokens
+
+    @classmethod
+    def estimate(cls, *prompt_parts: str) -> LLMUsage:
+        """Character/4 fallback, split input-heavy the way a review prompt actually is."""
+        total = max(1, sum(len(p) for p in prompt_parts) // 4)
+        from app.services.pricing import split_estimated_tokens
+
+        in_tok, out_tok = split_estimated_tokens(total)
+        return cls(input_tokens=in_tok, output_tokens=out_tok, estimated=True)
+
+
 # Hard caps on prompt size — keeps a runaway upstream from feeding us a 10 MB
 # diff that would blow our token budget and provider limits in one shot.
 _MAX_SYSTEM_PROMPT_CHARS = 32_000
@@ -48,16 +79,13 @@ _MAX_USER_PROMPT_CHARS = 200_000
 _LANGFUSE_IO_MAX_CHARS = 24_000
 
 
-def _usage_from_est_tokens(total_est: int):
+def _langfuse_usage(usage: LLMUsage):
     from langfuse.model import ModelUsage
 
-    total_est = max(1, int(total_est))
-    input_t = max(1, int(total_est * 0.55))
-    output_t = max(1, total_est - input_t)
     return ModelUsage(
-        input=input_t,
-        output=output_t,
-        total=input_t + output_t,
+        input=max(0, usage.input_tokens),
+        output=max(0, usage.output_tokens),
+        total=max(1, usage.total_tokens),
         unit="TOKENS",
     )
 
@@ -87,9 +115,13 @@ class LLMGateway:
         user_prompt: str,
         output_schema: type[T],
         temperature: float = 0.0,
-    ) -> tuple[T, int, str]:
+    ) -> tuple[T, LLMUsage, str]:
         """
-        Returns parsed ``output_schema`` instance, estimated total tokens (rough), and model id.
+        Returns the parsed ``output_schema`` instance, the call's token usage, and the model id.
+
+        Usage is taken from the provider's own response when it reports one, so
+        cost figures downstream are measured rather than inferred. Only the mock
+        path and providers that omit a usage block fall back to an estimate.
         """
         # Defensive truncation — prompts that come in larger than these caps
         # are almost certainly a bug or an attack. We trim rather than reject
@@ -111,17 +143,17 @@ class LLMGateway:
 
         if self._use_mock():
             raw = self._mock_json_response(user_prompt, output_schema)
-            est = max(1, len(system_prompt) // 4 + len(user_prompt) // 4 + len(raw) // 4)
+            usage = LLMUsage.estimate(system_prompt, user_prompt, raw)
             parsed = self._parse_response(raw, output_schema)
             self._langfuse_finish_mock(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 output_schema=output_schema,
                 raw_output=raw,
-                est_tokens=est,
+                usage=usage,
                 temperature=temperature,
             )
-            return parsed, est, "mock"
+            return parsed, usage, "mock"
 
         lf = get_langfuse()
         gen = None
@@ -145,19 +177,15 @@ class LLMGateway:
         last_err: Exception | None = None
         for attempt in range(self.MAX_RETRIES):
             try:
-                raw = await asyncio.wait_for(
+                raw, usage = await asyncio.wait_for(
                     self._call_primary(system_prompt, user_prompt, temperature),
                     timeout=self._timeout,
                 )
-                est = max(1, len(system_prompt) // 4 + len(user_prompt) // 4 + len(raw) // 4)
                 parsed = self._parse_response(raw, output_schema)
                 self._langfuse_end_success(
-                    gen,
-                    raw_output=raw,
-                    est_tokens=est,
-                    model_id=self._primary_model,
+                    gen, raw_output=raw, usage=usage, model_id=self._primary_model
                 )
-                return parsed, est, self._primary_model
+                return parsed, usage, self._primary_model
             except TimeoutError as e:
                 last_err = e
                 logger.warning("Primary LLM attempt %s timed out after %ss", attempt + 1, self._timeout)
@@ -166,19 +194,15 @@ class LLMGateway:
                 logger.warning("Primary LLM attempt %s failed: %s", attempt + 1, e)
 
         try:
-            raw = await asyncio.wait_for(
+            raw, usage = await asyncio.wait_for(
                 self._call_fallback(system_prompt, user_prompt, temperature),
                 timeout=self._timeout,
             )
-            est = max(1, len(system_prompt) // 4 + len(user_prompt) // 4 + len(raw) // 4)
             parsed = self._parse_response(raw, output_schema)
             self._langfuse_end_success(
-                gen,
-                raw_output=raw,
-                est_tokens=est,
-                model_id=self._fallback_model,
+                gen, raw_output=raw, usage=usage, model_id=self._fallback_model
             )
-            return parsed, est, self._fallback_model
+            return parsed, usage, self._fallback_model
         except Exception as e:
             self._langfuse_end_error(gen, e)
             raise LLMGatewayError(f"All providers failed: {e}") from (last_err or e)
@@ -191,7 +215,7 @@ class LLMGateway:
         user_prompt: str,
         response_model: type[T],
         temperature: float = 0.0,
-    ) -> tuple[T, int, str]:
+    ) -> tuple[T, LLMUsage, str]:
         """
         Structured-call wrapper used by service-layer steps.
 
@@ -199,9 +223,9 @@ class LLMGateway:
         """
         if self._use_mock():
             raw = self._mock_json_response(user_prompt, response_model, step_name=step_name)
-            est = max(1, len(system_prompt) // 4 + len(user_prompt) // 4 + len(raw) // 4)
+            usage = LLMUsage.estimate(system_prompt, user_prompt, raw)
             parsed = self._parse_response(raw, response_model)
-            return parsed, est, "mock"
+            return parsed, usage, "mock"
         return await self.generate(
             system_prompt=system_prompt,
             user_prompt=user_prompt,
@@ -216,7 +240,7 @@ class LLMGateway:
         user_prompt: str,
         output_schema: type[T],
         raw_output: str,
-        est_tokens: int,
+        usage: LLMUsage,
         temperature: float,
     ) -> None:
         """Log deterministic mock invocations when Langfuse keys are configured."""
@@ -235,7 +259,7 @@ class LLMGateway:
             )
             g.end(
                 output=_clip_for_langfuse(raw_output),
-                usage=_usage_from_est_tokens(est_tokens),
+                usage=_langfuse_usage(usage),
             )
         except Exception:  # noqa: S110 — observability must not break the pipeline
             logger.debug("Langfuse mock generation log failed", exc_info=True)
@@ -245,7 +269,7 @@ class LLMGateway:
         gen: object | None,
         *,
         raw_output: str,
-        est_tokens: int,
+        usage: LLMUsage,
         model_id: str,
     ) -> None:
         if gen is None:
@@ -253,7 +277,7 @@ class LLMGateway:
         try:
             gen.end(  # type: ignore[union-attr]
                 output=_clip_for_langfuse(raw_output),
-                usage=_usage_from_est_tokens(est_tokens),
+                usage=_langfuse_usage(usage),
                 model=model_id,
             )
         except Exception:  # noqa: S110
@@ -268,7 +292,7 @@ class LLMGateway:
         except Exception:  # noqa: S110
             logger.debug("Langfuse error end() failed", exc_info=True)
 
-    async def _call_primary(self, system: str, user: str, temp: float) -> str:
+    async def _call_primary(self, system: str, user: str, temp: float) -> tuple[str, LLMUsage]:
         import anthropic
 
         client = anthropic.AsyncAnthropic(
@@ -285,9 +309,22 @@ class LLMGateway:
         block = msg.content[0]
         if block.type != "text":
             raise RuntimeError(f"Unexpected Anthropic block type: {block.type}")
-        return block.text
+        return block.text, self._anthropic_usage(msg, system, user, block.text)
 
-    async def _call_fallback(self, system: str, user: str, temp: float) -> str:
+    @staticmethod
+    def _anthropic_usage(msg: object, system: str, user: str, text: str) -> LLMUsage:
+        reported = getattr(msg, "usage", None)
+        if reported is None:
+            return LLMUsage.estimate(system, user, text)
+        return LLMUsage(
+            input_tokens=int(getattr(reported, "input_tokens", 0) or 0),
+            output_tokens=int(getattr(reported, "output_tokens", 0) or 0),
+            estimated=False,
+            cache_read_tokens=int(getattr(reported, "cache_read_input_tokens", 0) or 0),
+            cache_write_tokens=int(getattr(reported, "cache_creation_input_tokens", 0) or 0),
+        )
+
+    async def _call_fallback(self, system: str, user: str, temp: float) -> tuple[str, LLMUsage]:
         from openai import AsyncOpenAI
 
         client = AsyncOpenAI(api_key=settings.openai_api_key, timeout=self._timeout)
@@ -303,7 +340,20 @@ class LLMGateway:
         choice = resp.choices[0].message.content
         if not choice:
             raise RuntimeError("OpenAI returned empty content")
-        return choice
+        return choice, self._openai_usage(resp, system, user, choice)
+
+    @staticmethod
+    def _openai_usage(resp: object, system: str, user: str, text: str) -> LLMUsage:
+        reported = getattr(resp, "usage", None)
+        if reported is None:
+            return LLMUsage.estimate(system, user, text)
+        details = getattr(reported, "prompt_tokens_details", None)
+        return LLMUsage(
+            input_tokens=int(getattr(reported, "prompt_tokens", 0) or 0),
+            output_tokens=int(getattr(reported, "completion_tokens", 0) or 0),
+            estimated=False,
+            cache_read_tokens=int(getattr(details, "cached_tokens", 0) or 0) if details else 0,
+        )
 
     def _parse_response(self, raw_json: str, schema: type[T]) -> T:
         cleaned = raw_json.strip()

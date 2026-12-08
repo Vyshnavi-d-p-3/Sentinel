@@ -10,7 +10,7 @@ from app.models.test_output import TestGenerationOutput
 from app.prompts.testgen_prompts import TESTGEN_SYSTEM_PROMPT, build_testgen_user_prompt
 from app.services.llm_gateway import LLMGateway
 from app.services.orchestrator_types import PipelineStepUsage
-from app.services.pricing import estimate_llm_cost_usd, split_estimated_tokens
+from app.services.pricing import estimate_llm_cost_usd
 
 _SEVERITY_RANK = {
     Severity.CRITICAL: 0,
@@ -74,7 +74,7 @@ class TestGenerator:
             file_diffs=file_diffs,
         )
         try:
-            output, total_tokens, model_version = await self.llm.call_structured(
+            output, llm_usage, model_version = await self.llm.call_structured(
                 step_name="testgen",
                 system_prompt=TESTGEN_SYSTEM_PROMPT,
                 user_prompt=user_prompt,
@@ -101,13 +101,17 @@ class TestGenerator:
                 error=str(exc),
             )
 
-        input_tokens, output_tokens = split_estimated_tokens(total_tokens)
         usage = PipelineStepUsage(
             step="testgen",
             model_version=model_version,
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-            cost_usd=estimate_llm_cost_usd(model_version, input_tokens, output_tokens),
+            input_tokens=llm_usage.input_tokens,
+            output_tokens=llm_usage.output_tokens,
+            cost_usd=estimate_llm_cost_usd(
+                model_version, llm_usage.input_tokens, llm_usage.output_tokens
+            ),
             latency_ms=int((time.monotonic() - started) * 1000),
+            cache_read_tokens=llm_usage.cache_read_tokens,
+            cache_write_tokens=llm_usage.cache_write_tokens,
+            tokens_estimated=llm_usage.estimated,
         )
         return TestGenerationResult(output=output, usage=usage)
